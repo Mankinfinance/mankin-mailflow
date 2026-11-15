@@ -47,6 +47,10 @@ export interface MailflowEditorProps {
     /** Topic id from Settings, or "" for none. */
     topicId: string;
   };
+  /** Pictures in the File manager, for the image block. */
+  images?: Array<{ id: string; name: string; alt: string }>;
+  /** Public address of the app, for uploaded images' links. */
+  appUrl?: string;
   /** The topics in Settings, for the "what's it about" choice. */
   topics: Array<{ id: string; label: string }>;
   brokers: Array<{ id: string; name: string; short: string; initials: string }>;
@@ -82,6 +86,8 @@ export function MailflowEditor({
   signature,
   postalAddress,
   topics,
+  images = [],
+  appUrl = "",
 }: MailflowEditorProps) {
   const router = useRouter();
   const [draft, setDraft] = React.useState(campaign);
@@ -193,6 +199,8 @@ export function MailflowEditor({
           unknownFields={unknownFields}
           signature={signature}
           postalAddress={postalAddress}
+          images={images}
+          appUrl={appUrl}
           onChange={patch}
         />
 

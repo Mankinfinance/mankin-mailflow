@@ -4,6 +4,7 @@ import { MailflowTopBar } from "@/components/mailflow/MailflowTopBar";
 import { MailflowContent, PageTitle } from "@/components/mailflow/MailflowPage";
 import { MailflowEditor } from "@/components/mailflow/MailflowEditor";
 import { currentSettings } from "@/lib/mailflow/current-settings";
+import { portalBaseUrl } from "@/lib/portal-link";
 import { CampaignReport } from "@/components/mailflow/CampaignReport";
 import { FollowUpButton } from "@/components/mailflow/FollowUpButton";
 import { ExportCsvLink } from "@/components/mailflow/ExportCsvLink";
@@ -112,6 +113,11 @@ export default async function MarketingCampaignPage({
             topicId: campaign.topicId ?? "",
           }}
           topics={settings.topics}
+          images={(await repos().media.list())
+            .filter((f) => f.contentType.startsWith("image/"))
+            .slice(0, 60)
+            .map((f) => ({ id: f.id, name: f.name, alt: f.altText }))}
+          appUrl={portalBaseUrl()}
           brokers={senders}
           lenderCodes={lenderCodes}
           stages={STAGES.map((s) => ({ id: s.id, label: s.shortLabel }))}

@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import type { AutomationNode } from "@/lib/automations/types";
 import { editableFields, type StepPatch } from "@/lib/automations/edit";
 import { SEQUENCE_MERGE_FIELDS } from "@/lib/campaigns/audience";
+import { BlockEditor, type BlockEditorHandle, type LibraryImage } from "./BlockEditor";
 import { checkContent } from "@/lib/campaigns/spam-check";
 import { previewEmail } from "@/lib/campaigns/preview";
 import type { SignatureSettings } from "@/lib/mailflow/settings";
@@ -25,6 +26,8 @@ export function AutomationEditor({
   signature,
   postalAddress,
   canvas,
+  images = [],
+  appUrl = "",
 }: {
   automationId: string;
   live: boolean;
@@ -33,6 +36,9 @@ export function AutomationEditor({
   signature?: SignatureSettings;
   postalAddress?: string;
   canvas: AutomationCanvasProps;
+  /** Pictures in the File manager, for the image block. */
+  images?: LibraryImage[];
+  appUrl?: string;
 }) {
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const node = canvas.flow.nodes.find((n) => n.id === selectedId) ?? null;
@@ -59,6 +65,8 @@ export function AutomationEditor({
           fromName={fromName}
           signature={signature}
           postalAddress={postalAddress}
+          images={images}
+          appUrl={appUrl}
           onClose={() => setSelectedId(null)}
         />
       )}
@@ -84,7 +92,11 @@ function StepPanel({
   signature,
   postalAddress,
   onClose,
+  images,
+  appUrl,
 }: {
+  images: LibraryImage[];
+  appUrl: string;
   automationId: string;
   node: AutomationNode;
   live: boolean;
@@ -106,7 +118,8 @@ function StepPanel({
     splitPercent: node.splitPercent ?? 50,
     note: node.note ?? "",
   });
-  const [mode, setMode] = React.useState<"write" | "preview">("write");
+  const [mode, setMode] = React.useState<"blocks" | "write" | "preview">("blocks");
+  const blocksRef = React.useRef<BlockEditorHandle>(null);
   const [pending, startTransition] = React.useTransition();
   const [error, setError] = React.useState<string | null>(null);
   const [saved, setSaved] = React.useState(false);
@@ -141,8 +154,12 @@ function StepPanel({
   }
 
   function insertField(field: string) {
-    setMode("write");
     const token = `{{${field}}}`;
+    if (mode !== "write") {
+      setMode("blocks");
+      requestAnimationFrame(() => blocksRef.current?.insertText(token));
+      return;
+    }
     const el = bodyRef.current;
     const body = draft.body ?? "";
     const start = el?.selectionStart ?? body.length;
@@ -237,7 +254,7 @@ function StepPanel({
               <div className="mb-1 flex items-center justify-between">
                 <span className="text-[11.5px] font-semibold text-ink-soft">Body</span>
                 <div role="tablist" aria-label="Body view" className="flex rounded-md border border-hairline bg-paper p-0.5">
-                  {(["write", "preview"] as const).map((m) => (
+                  {(["blocks", "write", "preview"] as const).map((m) => (
                     <button
                       key={m}
                       type="button"
@@ -249,12 +266,20 @@ function StepPanel({
                         (mode === m ? "bg-surface text-brand shadow-sm" : "text-ink-mute hover:text-ink")
                       }
                     >
-                      {m === "write" ? "Write" : "Preview"}
+                      {m === "blocks" ? "Blocks" : m === "write" ? "Text" : "Preview"}
                     </button>
                   ))}
                 </div>
               </div>
-              {mode === "write" ? (
+              {mode === "blocks" ? (
+                <BlockEditor
+                  ref={blocksRef}
+                  value={draft.body ?? ""}
+                  onChange={(body) => set({ body })}
+                  images={images}
+                  appUrl={appUrl}
+                />
+              ) : mode === "write" ? (
                 <textarea
                   ref={bodyRef}
                   value={draft.body}

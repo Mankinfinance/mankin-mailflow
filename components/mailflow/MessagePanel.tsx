@@ -6,6 +6,7 @@ import { previewEmail } from "@/lib/campaigns/preview";
 import type { SignatureSettings } from "@/lib/mailflow/settings";
 import { MIN_AUDIENCE_FOR_TEST, testGroupSize } from "@/lib/campaigns/ab-test";
 import { MERGE_FIELDS } from "@/lib/campaigns/audience";
+import { BlockEditor, type BlockEditorHandle, type LibraryImage } from "./BlockEditor";
 
 /**
  * Subject, body, and the merge-field machinery around them.
@@ -36,6 +37,10 @@ export interface MessagePanelProps {
   /** For the preview: the firm's signature settings and postal address. */
   signature?: SignatureSettings;
   postalAddress?: string;
+  /** Pictures in the File manager, for the image block. */
+  images?: LibraryImage[];
+  /** Public address of the app, for uploaded images' links. */
+  appUrl?: string;
   onChange: (patch: {
     name?: string;
     subject?: string;
@@ -87,10 +92,13 @@ export function MessagePanel({
   unknownFields,
   signature,
   postalAddress,
+  images = [],
+  appUrl = "",
   onChange,
 }: MessagePanelProps) {
   const bodyRef = React.useRef<HTMLTextAreaElement>(null);
-  const [mode, setMode] = React.useState<"write" | "preview">("write");
+  const blocksRef = React.useRef<BlockEditorHandle>(null);
+  const [mode, setMode] = React.useState<BodyMode>("blocks");
   const hasError = unknownFields.length > 0;
   const firstBad = unknownFields[0];
   const suggestion = firstBad ? suggestionFor(firstBad) : null;
@@ -98,9 +106,14 @@ export function MessagePanel({
   /** Insert at the caret rather than appending — a merge field belongs
    *  in the sentence being written, not at the end of the draft. */
   function insertField(field: string) {
-    setMode("write");
-    const el = bodyRef.current;
     const token = `{{${field}}}`;
+    if (mode !== "text") {
+      setMode("blocks");
+      // After the switch renders, if it was on Preview.
+      requestAnimationFrame(() => blocksRef.current?.insertText(token));
+      return;
+    }
+    const el = bodyRef.current;
     if (!el) {
       onChange({ body: body + token });
       return;
@@ -219,8 +232,18 @@ export function MessagePanel({
             postalAddress={postalAddress}
           />
         )}
+        {mode === "blocks" && (
+          <BlockEditor
+            ref={blocksRef}
+            value={body}
+            onChange={(next) => onChange({ body: next })}
+            images={images}
+            appUrl={appUrl}
+            invalid={hasError}
+          />
+        )}
         <textarea
-          hidden={mode === "preview"}
+          hidden={mode !== "text"}
           ref={bodyRef}
           value={body}
           onChange={(e) => onChange({ body: e.target.value })}
@@ -284,8 +307,9 @@ export function MessagePanel({
           borderColor: "var(--color-hairline)",
         }}
       >
-        **bold** · a line ending in : is a heading · - starts a bullet ·
-        [label](url) is a link
+        {mode === "text"
+          ? "**bold** · # heading · - bullet · [label](url) link · [label](url) {button} button · --- divider · ![description](url) image"
+          : "Drag blocks in from the strip, or click one to add it after the selected block. Text shows the same email as plain markup."}
       </p>
 
       <div className="mt-2.5">
@@ -483,12 +507,16 @@ function AbTestField({
   );
 }
 
+type BodyMode = "blocks" | "text" | "preview";
+
+const MODE_LABEL: Record<BodyMode, string> = { blocks: "Blocks", text: "Text", preview: "Preview" };
+
 function ModeSwitch({
   mode,
   onChange,
 }: {
-  mode: "write" | "preview";
-  onChange: (m: "write" | "preview") => void;
+  mode: BodyMode;
+  onChange: (m: BodyMode) => void;
 }) {
   return (
     <div
@@ -496,7 +524,7 @@ function ModeSwitch({
       aria-label="Body view"
       className="flex rounded-md border border-hairline bg-paper p-0.5"
     >
-      {(["write", "preview"] as const).map((m) => (
+      {(["blocks", "text", "preview"] as const).map((m) => (
         <button
           key={m}
           type="button"
@@ -508,7 +536,7 @@ function ModeSwitch({
             (mode === m ? "bg-surface text-brand shadow-sm" : "text-ink-mute hover:text-ink")
           }
         >
-          {m === "write" ? "Write" : "Preview"}
+          {MODE_LABEL[m]}
         </button>
       ))}
     </div>

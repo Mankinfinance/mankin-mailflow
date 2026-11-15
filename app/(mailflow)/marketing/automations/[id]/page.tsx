@@ -4,6 +4,7 @@ import { MailflowTopBar } from "@/components/mailflow/MailflowTopBar";
 import { MailflowContent, PageTitle } from "@/components/mailflow/MailflowPage";
 import { AutomationEditor } from "@/components/mailflow/AutomationEditor";
 import { currentSettings } from "@/lib/mailflow/current-settings";
+import { portalBaseUrl } from "@/lib/portal-link";
 import { AutomationControls } from "@/components/mailflow/AutomationControls";
 import { TriggerTargetPicker } from "@/components/mailflow/TriggerTargetPicker";
 import { GoalPicker } from "@/components/mailflow/GoalPicker";
@@ -193,6 +194,11 @@ export default async function AutomationPage({
               fromName={teamMember(automation.fromBrokerId).name}
               signature={settings.signature}
               postalAddress={settings.postalAddress}
+              images={(await repos().media.list())
+                .filter((f) => f.contentType.startsWith("image/"))
+                .slice(0, 60)
+                .map((f) => ({ id: f.id, name: f.name, alt: f.altText }))}
+              appUrl={portalBaseUrl()}
               canvas={{
                 flow: parsed.data,
                 stats,

@@ -1,4 +1,5 @@
 import { composeHtmlEmail, composePlainEmail } from "@/lib/email-signature";
+import { BUTTON_LINE, DIVIDER_LINE, HEADING_LINE } from "./blocks";
 import type { SignatureSettings } from "@/lib/mailflow/settings";
 
 /**
@@ -61,7 +62,7 @@ export function resolveEmptyLinks(body: string): string {
   return body
     .split("\n")
     .map((line) =>
-      /^\s*\[[^\]\n]+\]\(\s*\)\s*$/.test(line)
+      /^\s*\[[^\]\n]+\]\(\s*\)\s*(\{button\})?\s*$/.test(line)
         ? EMPTY_LINK_FALLBACK
         : line.replace(/\[([^\]\n]+)\]\(\s*\)/g, "$1"),
     )
@@ -148,6 +149,79 @@ function extractLinks(body: string): {
  * person chooses to follow; putting one on an image would count the
  * mail client's own fetch as a click and make the click rate a lie.
  */
+/* ---- Blocks: heading, button, divider (see lib/campaigns/blocks.ts) ---- */
+
+type BodyBlock =
+  | { kind: "heading"; text: string }
+  | { kind: "button"; label: string; url: string }
+  | { kind: "divider" };
+
+/**
+ * Lift heading, button and divider lines out of the body before the
+ * paragraph renderer sees them, leaving a token on its own line in their
+ * place. Run before link extraction, so a button's link is taken as a
+ * button and not as an inline link.
+ */
+function extractBlocks(body: string): { masked: string; blocks: BodyBlock[] } {
+  const blocks: BodyBlock[] = [];
+  const out = body.split("\n").map((line) => {
+    const t = line.trim();
+    let m: RegExpExecArray | null;
+    let block: BodyBlock | null = null;
+    if ((m = HEADING_LINE.exec(t))) block = { kind: "heading", text: m[1] };
+    else if ((m = BUTTON_LINE.exec(t)) && /^https?:\/\//i.test(m[2])) {
+      block = { kind: "button", label: m[1], url: m[2] };
+    } else if (DIVIDER_LINE.test(t)) block = { kind: "divider" };
+    if (!block) return line;
+    blocks.push(block);
+    // Blank lines around, so the token is its own paragraph.
+    return `\n@@MFBLK${blocks.length - 1}@@\n`;
+  });
+  return { masked: out.join("\n"), blocks };
+}
+
+const BUTTON_TD = "border-radius:6px;background:#1c2566;";
+const BUTTON_A =
+  "display:inline-block;padding:12px 22px;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:6px;";
+
+function restoreBlocksHtml(
+  html: string,
+  blocks: BodyBlock[],
+  wrapUrl: (url: string) => string,
+): string {
+  const render = (b: BodyBlock): string => {
+    switch (b.kind) {
+      case "heading":
+        return `<h2 style="margin:22px 0 8px;font-family:Arial,Helvetica,sans-serif;font-size:19px;line-height:1.3;font-weight:bold;color:#1c2566;">${escapeHtml(b.text)}</h2>`;
+      case "button":
+        // A table, so Outlook draws the coloured box too.
+        return `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:16px 0;"><tr><td style="${BUTTON_TD}"><a href="${escapeHtml(wrapUrl(b.url))}" style="${BUTTON_A}">${escapeHtml(b.label)}</a></td></tr></table>`;
+      case "divider":
+        return `<hr style="border:0;border-top:1px solid #d6d8e0;margin:22px 0;">`;
+    }
+  };
+  return html
+    .replace(/<p[^>]*>\s*@@MFBLK(\d+)@@\s*<\/p>/g, (match, raw: string) => {
+      const b = blocks[Number(raw)];
+      return b ? render(b) : match;
+    })
+    .replace(/@@MFBLK(\d+)@@/g, (match, raw: string) => {
+      const b = blocks[Number(raw)];
+      return b ? render(b) : match;
+    });
+}
+
+function restoreBlocksText(text: string, blocks: BodyBlock[]): string {
+  if (blocks.length === 0) return text;
+  return text.replace(/@@MFBLK(\d+)@@/g, (match, raw: string) => {
+    const b = blocks[Number(raw)];
+    if (!b) return match;
+    if (b.kind === "heading") return b.text.toUpperCase();
+    if (b.kind === "button") return `${b.label}: ${b.url}`;
+    return "----------";
+  }).replace(/\n{3,}/g, "\n\n");
+}
+
 function restoreImagesHtml(
   html: string,
   images: Array<{ alt: string; url: string }>,
@@ -344,7 +418,8 @@ export function renderCampaign(input: RenderCampaignInput): RenderedCampaign {
   const fields = safeFields(input.fields);
   const subject = applyMergeFields(input.subject, fields).trim();
   const mergedBody = resolveEmptyLinks(applyMergeFields(input.body, fields));
-  const { masked, links, images } = extractLinks(mergedBody);
+  const lifted = extractBlocks(mergedBody);
+  const { masked, links, images } = extractLinks(lifted.masked);
   const wrapUrl = input.links.wrapUrl ?? ((url: string) => url);
 
   const signature = {
@@ -370,7 +445,11 @@ export function renderCampaign(input: RenderCampaignInput): RenderedCampaign {
     input.links.webVersionUrl
       ? `<p style="margin:0 0 12px;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.4;color:#8a8d96;text-align:right;max-width:640px;"><a href="${escapeHtml(input.links.webVersionUrl)}" style="color:#8a8d96;text-decoration:underline;">View this email in your browser</a></p>`
       : "",
-    restoreImagesHtml(restoreLinksHtml(bodyHtml, links, wrapUrl), images),
+    restoreBlocksHtml(
+      restoreImagesHtml(restoreLinksHtml(bodyHtml, links, wrapUrl), images),
+      lifted.blocks,
+      wrapUrl,
+    ),
     unsubscribeFooterHtml(input.links.unsubscribeUrl),
   ].filter(Boolean);
   if (input.links.openPixelUrl) {
@@ -393,7 +472,7 @@ export function renderCampaign(input: RenderCampaignInput): RenderedCampaign {
       ...(input.links.webVersionUrl
         ? [`View this email in your browser: ${input.links.webVersionUrl}`, ""]
         : []),
-      restoreImagesText(restoreLinksText(bodyText, links), images),
+      restoreBlocksText(restoreImagesText(restoreLinksText(bodyText, links), images), lifted.blocks),
       "",
       unsubscribeFooterText(input.links.unsubscribeUrl),
     ].join("\n"),
