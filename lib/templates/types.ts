@@ -115,7 +115,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "It's worth fifteen minutes before it rolls over rather than after.",
       "",
-      "[Book a time]({{booking_url}})",
+      "[Book a time]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -133,7 +133,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "I can check yours against what's available now. If you're already on a good deal I'll tell you, and we'll leave it alone.",
       "",
-      "[Check my rate]({{booking_url}})",
+      "[Check my rate]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -151,7 +151,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "Your next repayment notice from {{lender}} will show your new rate. If it hasn't moved by the full amount, that's worth a conversation, and it's usually one I can have with them for you.",
       "",
-      "[Book a time]({{booking_url}})",
+      "[Book a time]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -171,7 +171,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "If they won't, we'll know whether moving is worth it.",
       "",
-      "[Ask for a review]({{booking_url}})",
+      "[Ask for a review]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -191,7 +191,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "Happy to find out which applies to you.",
       "",
-      "[Book a time]({{booking_url}})",
+      "[Book a time]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -211,7 +211,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "If you'd rather not wait:",
       "",
-      "[Book a time]({{booking_url}})",
+      "[Book a time]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -233,7 +233,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "If you've been wondering whether there's enough equity to do something with, whether that's an investment, a renovation or clearing something expensive, it's a question I can answer in about ten minutes.",
       "",
-      "[Ask the question]({{booking_url}})",
+      "[Ask the question]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -255,7 +255,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "None of this needs action on its own. If one of them sounds like it applies to you, reply and I'll tell you whether it does.",
       "",
-      "[Book a time]({{booking_url}})",
+      "[Book a time]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -277,7 +277,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "If any of that changes your plans, it's worth a quick conversation before you act on it.",
       "",
-      "[Book a time]({{booking_url}})",
+      "[Book a time]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -299,7 +299,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "You don't have to do anything with any of it. If everything is working, that's a good answer too.",
       "",
-      "[Book a review]({{booking_url}})",
+      "[Book a review]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -317,7 +317,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "A review now covers where your rate sits against today's market, how much equity you've built, and whether the loan is still set up the way your life is.",
       "",
-      "[Book a time]({{booking_url}})",
+      "[Book a time]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -340,7 +340,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "Worth half an hour to put real numbers to it.",
       "",
-      "[Book a time]({{booking_url}})",
+      "[Book a time]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -408,7 +408,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "If you'd like to talk through how it fits with your finances:",
       "",
-      "[Book a time]({{booking_url}})",
+      "[Book a time]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -430,7 +430,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "If it's easier to pick a time now:",
       "",
-      "[Book a time]({{booking_url}})",
+      "[Book a time]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -448,7 +448,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "If you're still looking, it's easier to renew it now than to find the right property and discover it has expired. If your plans have changed, that's fine too, just let me know.",
       "",
-      "[Book a time]({{booking_url}})",
+      "[Book a time]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -531,7 +531,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "This is general information only and doesn't take your circumstances into account.",
       "",
-      "[Book a time]({{booking_url}})",
+      "[Book a time]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -556,7 +556,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "This is general information only and doesn't take your circumstances into account.",
       "",
-      "[Book a time]({{booking_url}})",
+      "[Book a time]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -580,7 +580,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "This is general information only and doesn't take your circumstances into account.",
       "",
-      "[Book a time]({{booking_url}})",
+      "[Book a time]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -602,7 +602,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "This is general information only and doesn't take your circumstances into account.",
       "",
-      "[Book a time]({{booking_url}})",
+      "[Book a time]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -624,7 +624,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "This is general information only and doesn't take your circumstances into account.",
       "",
-      "[Book a time]({{booking_url}})",
+      "[Book a time]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -649,7 +649,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "This is general information only and doesn't take your circumstances into account.",
       "",
-      "[Book a time]({{booking_url}})",
+      "[Book a time]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -673,7 +673,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "This is general information only and doesn't take your circumstances into account.",
       "",
-      "[Book a time]({{booking_url}})",
+      "[Book a time]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -696,7 +696,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "This is general information only and doesn't take your circumstances into account.",
       "",
-      "[Book a time]({{booking_url}})",
+      "[Book a time]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -720,7 +720,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "This is general information only and doesn't take your circumstances into account.",
       "",
-      "[Book a time]({{booking_url}})",
+      "[Book a time]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -745,7 +745,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "This is general information only and doesn't take your circumstances into account.",
       "",
-      "[Book a time]({{booking_url}})",
+      "[Book a time]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -819,7 +819,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "Happy to work out where you actually stand before you decide whether to do anything with it.",
       "",
-      "[Find out]({{booking_url}})",
+      "[Find out]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -839,7 +839,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "If it's worth a conversation, I'm here. If not, no hard feelings, and the unsubscribe link below works properly.",
       "",
-      "[Book a time]({{booking_url}})",
+      "[Book a time]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -879,7 +879,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "I'm not your accountant and this isn't tax advice, but I can get the loan side in order before you sit down with them.",
       "",
-      "[Book a time]({{booking_url}})",
+      "[Book a time]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -901,7 +901,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "If any of those give you pause, let's talk.",
       "",
-      "[Book a time]({{booking_url}})",
+      "[Book a time]({{booking_url}}) {button}",
     ],
   }),
   tpl({
@@ -942,7 +942,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "Happy to help you get set up.",
       "",
-      "[Book a time]({{booking_url}})",
+      "[Book a time]({{booking_url}}) {button}",
     ],
   }),
   tpl({

@@ -62,6 +62,24 @@ describe("parseBody", () => {
       expect(render(again).html, body.slice(0, 40)).toBe(render(body).html);
     }
   });
+
+  it("shows every template's booking link as a button, and the reply line without one", () => {
+    const bodies = [
+      ...BUILT_IN_TEMPLATES.map((t) => t.body),
+      ...AUTOMATION_TEMPLATES.flatMap((t) => t.flow.nodes.map((n) => n.body ?? "")).filter(Boolean),
+    ].filter((b) => b.includes("{{booking_url}}"));
+    expect(bodies.length).toBeGreaterThanOrEqual(34);
+    for (const body of bodies) {
+      const where = body.slice(0, 40);
+      const buttons = parseBody(body).filter((b) => b.kind === "button");
+      expect(buttons.map((b) => b.kind === "button" && b.url), where).toEqual(["{{booking_url}}"]);
+      expect(render(body).html, where).toContain('<table role="presentation"');
+      const noLink = render(body, { booking_url: "" });
+      expect(noLink.html, where).not.toContain("{button}");
+      expect(noLink.html, where).toContain("Just reply to this email");
+      expect(noLink.text, where).not.toContain("{button}");
+    }
+  });
 });
 
 describe("serializeBlocks", () => {
