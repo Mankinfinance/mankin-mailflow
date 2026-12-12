@@ -1,9 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { currentBroker } from "@/lib/auth/current-broker";
-import { canAccessAdmin } from "@/lib/auth/permissions";
 import { repos } from "@/lib/db/repos";
+import { requireMailflow } from "@/lib/auth/mailflow-access";
 import { auditLog } from "@/lib/audit";
 import {
   FORM_TEMPLATES,
@@ -16,22 +15,12 @@ type Result<T = undefined> =
   | ({ ok: true } & (T extends undefined ? object : T))
   | { ok: false; error: string };
 
-async function requireAdmin(): Promise<
-  { ok: true; brokerId: string } | { ok: false; error: string }
-> {
-  const broker = await currentBroker();
-  if (!(await canAccessAdmin(broker.id))) {
-    return { ok: false, error: "Admin access required to manage forms." };
-  }
-  return { ok: true, brokerId: broker.id };
-}
-
 export async function createFormAction(input: {
   name: string;
   type: FormType;
   templateId: string | null;
 }): Promise<Result<{ id: string }>> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const name = input.name.trim();
@@ -75,7 +64,7 @@ export async function saveFormAction(input: {
   name: string;
   config: unknown;
 }): Promise<Result> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const parsed = FormConfigSchema.safeParse(input.config);
@@ -120,7 +109,7 @@ export async function saveFormAction(input: {
 
 /** Publish. A live form is reachable by anyone with the link. */
 export async function publishFormAction(id: string): Promise<Result> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const form = await repos().form.get(id);
@@ -143,7 +132,7 @@ export async function publishFormAction(id: string): Promise<Result> {
 }
 
 export async function pauseFormAction(id: string): Promise<Result> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
   await repos().form.update(id, { status: "paused" });
   await auditLog({
@@ -157,7 +146,7 @@ export async function pauseFormAction(id: string): Promise<Result> {
 }
 
 export async function deleteFormAction(id: string): Promise<Result> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const form = await repos().form.get(id);

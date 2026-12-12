@@ -1,3 +1,4 @@
+import { mailflowRole } from "@/lib/auth/permissions";
 import { notFound } from "next/navigation";
 import { MailflowNav } from "@/components/mailflow/MailflowNav";
 import { MailflowTopBar } from "@/components/mailflow/MailflowTopBar";
@@ -43,6 +44,11 @@ export default async function MarketingCampaignPage({
 
   const audience = AudienceFilterSchema.parse(campaign.audience);
   const editable = isEditable(campaign.status as CampaignStatus);
+  /* Someone given Mailflow on its own sends only as themselves: they
+     see only themselves as a sender, and someone else's campaign is
+     theirs to read, not change. */
+  const isAdmin = (await mailflowRole(broker.id)) === "admin";
+  const mine = isAdmin || campaign.fromBrokerId === broker.id;
 
   const [stats, settlements, deals, allTags, segmentRows, settings] = await Promise.all([
     repos().campaign.stats(campaign.id),
@@ -68,7 +74,9 @@ export default async function MarketingCampaignPage({
     ];
   });
 
-  const senders = TEAM.filter((m) => m.email).map((m) => ({
+  const senders = TEAM.filter(
+    (m) => m.email && (isAdmin || m.id === broker.id || m.id === campaign.fromBrokerId),
+  ).map((m) => ({
     id: m.id,
     name: m.name,
     short: m.short,
@@ -93,10 +101,17 @@ export default async function MarketingCampaignPage({
     return (
       <Shell
         broker={broker}
+        canControl={mine}
         campaign={campaign}
         title={campaign.name}
         context={`Draft · last saved ${campaign.updatedAt.toLocaleString("en-AU")}`}
       >
+        {!mine && (
+          <p className="mb-3 rounded-md border border-hairline bg-paper-warm px-3 py-2 text-[12px] text-ink-soft">
+            This campaign goes out under {teamMember(campaign.fromBrokerId).name}&apos;s name, so only
+            they or an admin can change or send it. Duplicate it to send your own version.
+          </p>
+        )}
         <MailflowEditor
           campaign={{
             id: campaign.id,
@@ -173,6 +188,7 @@ export default async function MarketingCampaignPage({
   return (
     <Shell
       broker={broker}
+      canControl={mine}
       campaign={campaign}
       title={campaign.name}
       context={`${sentLine} · ${audienceSummary(audience)}`}
@@ -208,12 +224,15 @@ export default async function MarketingCampaignPage({
 
 function Shell({
   broker,
+  canControl = true,
   campaign,
   title,
   context,
   children,
 }: {
   broker: { name: string; initials: string; id: string };
+  /** False for a member looking at someone else's campaign. */
+  canControl?: boolean;
   campaign: { id: string; name: string; status: string };
   title: string;
   context: string;
@@ -235,7 +254,9 @@ function Shell({
           <PageTitle
             title={title}
             context={context}
-            actions={<CampaignControls id={campaign.id} status={campaign.status} />}
+            actions={
+              <CampaignControls id={campaign.id} status={campaign.status} readOnly={!canControl} />
+            }
           />
           {children}
         </MailflowContent>

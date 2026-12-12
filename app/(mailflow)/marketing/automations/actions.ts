@@ -1,9 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { currentBroker } from "@/lib/auth/current-broker";
-import { canAccessAdmin } from "@/lib/auth/permissions";
 import { repos } from "@/lib/db/repos";
+import { OWN_NAME_ONLY, mayActAs, requireMailflow } from "@/lib/auth/mailflow-access";
 import { auditLog } from "@/lib/audit";
 import {
   AUTOMATION_TEMPLATES,
@@ -31,20 +30,10 @@ type Result<T = undefined> =
   | ({ ok: true } & (T extends undefined ? object : T))
   | { ok: false; error: string };
 
-async function requireAdmin(): Promise<
-  { ok: true; brokerId: string } | { ok: false; error: string }
-> {
-  const broker = await currentBroker();
-  if (!(await canAccessAdmin(broker.id))) {
-    return { ok: false, error: "Admin access required to manage automations." };
-  }
-  return { ok: true, brokerId: broker.id };
-}
-
 export async function createAutomationAction(
   templateId: string | null,
 ): Promise<Result<{ id: string }>> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const template = templateId
@@ -81,11 +70,12 @@ export async function createAutomationAction(
 export async function activateAutomationAction(
   id: string,
 ): Promise<Result<{ problems?: string[] }>> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const automation = await repos().automation.get(id);
   if (!automation) return { ok: false, error: "Sequence not found." };
+  if (!mayActAs(auth, automation.fromBrokerId)) return { ok: false, error: OWN_NAME_ONLY };
 
   const parsed = AutomationFlowSchema.safeParse(automation.flow);
   if (!parsed.success) {
@@ -116,11 +106,12 @@ export async function activateAutomationAction(
  * "I will follow up" never followed up.
  */
 export async function pauseAutomationAction(id: string): Promise<Result> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const automation = await repos().automation.get(id);
   if (!automation) return { ok: false, error: "Sequence not found." };
+  if (!mayActAs(auth, automation.fromBrokerId)) return { ok: false, error: OWN_NAME_ONLY };
 
   await repos().automation.update(id, { status: "paused" });
   await auditLog({
@@ -137,21 +128,25 @@ export async function renameAutomationAction(
   id: string,
   name: string,
 ): Promise<Result> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
-  const trimmed = name.trim();
+  const trimmed = name.trim().slice(0, 200);
   if (!trimmed) return { ok: false, error: "Give the sequence a name." };
+  const automation = await repos().automation.get(id);
+  if (!automation) return { ok: false, error: "Sequence not found." };
+  if (!mayActAs(auth, automation.fromBrokerId)) return { ok: false, error: OWN_NAME_ONLY };
   await repos().automation.update(id, { name: trimmed });
   revalidatePath(`/marketing/automations/${id}`);
   return { ok: true };
 }
 
 export async function deleteAutomationAction(id: string): Promise<Result> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const automation = await repos().automation.get(id);
   if (!automation) return { ok: false, error: "Sequence not found." };
+  if (!mayActAs(auth, automation.fromBrokerId)) return { ok: false, error: OWN_NAME_ONLY };
   if (automation.status === "live") {
     return {
       ok: false,
@@ -183,11 +178,12 @@ export async function setTriggerTargetAction(
   id: string,
   target: string,
 ): Promise<Result> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const automation = await repos().automation.get(id);
   if (!automation) return { ok: false, error: "Sequence not found." };
+  if (!mayActAs(auth, automation.fromBrokerId)) return { ok: false, error: OWN_NAME_ONLY };
   if (automation.status === "live") {
     return { ok: false, error: "Pause the sequence before changing what starts it." };
   }
@@ -237,11 +233,12 @@ export async function updateAutomationStepAction(
   nodeId: string,
   patch: StepPatch,
 ): Promise<Result> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const automation = await repos().automation.get(id);
   if (!automation) return { ok: false, error: "Sequence not found." };
+  if (!mayActAs(auth, automation.fromBrokerId)) return { ok: false, error: OWN_NAME_ONLY };
   const parsed = AutomationFlowSchema.safeParse(automation.flow);
   if (!parsed.success) return { ok: false, error: "This sequence could not be read." };
 
@@ -270,11 +267,12 @@ export async function setAutomationGoalAction(
   id: string,
   goal: Goal | null,
 ): Promise<Result> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const automation = await repos().automation.get(id);
   if (!automation) return { ok: false, error: "Sequence not found." };
+  if (!mayActAs(auth, automation.fromBrokerId)) return { ok: false, error: OWN_NAME_ONLY };
   const parsed = AutomationFlowSchema.safeParse(automation.flow);
   if (!parsed.success) return { ok: false, error: "This sequence could not be read." };
 
@@ -313,11 +311,12 @@ export async function setDateTriggerAction(
   id: string,
   input: { fieldId: string; days: number; when: "before" | "after" },
 ): Promise<Result> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const automation = await repos().automation.get(id);
   if (!automation) return { ok: false, error: "Sequence not found." };
+  if (!mayActAs(auth, automation.fromBrokerId)) return { ok: false, error: OWN_NAME_ONLY };
   if (automation.status === "live") {
     return { ok: false, error: "Pause the sequence before changing what starts it." };
   }
@@ -393,7 +392,7 @@ export async function insertAutomationStepAction(
   slot: unknown,
   step: unknown,
 ): Promise<Result<{ nodeId: string }>> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
   const slotParsed = SlotSchema.safeParse(slot);
   const stepParsed = NewStepSchema.safeParse(step);
@@ -403,6 +402,7 @@ export async function insertAutomationStepAction(
 
   const current = await shapeEditable(id);
   if (!current.ok) return current;
+  if (!mayActAs(auth, current.automation.fromBrokerId)) return { ok: false, error: OWN_NAME_ONLY };
 
   const nodeId = `step-${randomUUID().slice(0, 8)}`;
   const inserted = insertStep(current.flow, slotParsed.data, stepParsed.data, nodeId);
@@ -430,7 +430,7 @@ export async function removeAutomationStepAction(
   nodeId: string,
   keep?: "yes" | "no",
 ): Promise<Result> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
   if (keep !== undefined && keep !== "yes" && keep !== "no") {
     return { ok: false, error: "Choose which path to keep." };
@@ -438,6 +438,7 @@ export async function removeAutomationStepAction(
 
   const current = await shapeEditable(id);
   if (!current.ok) return current;
+  if (!mayActAs(auth, current.automation.fromBrokerId)) return { ok: false, error: OWN_NAME_ONLY };
 
   const activeAt = await repos().automation.activeRunsByNode(id);
   const removed = removeStep(current.flow, nodeId, activeAt, keep);

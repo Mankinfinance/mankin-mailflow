@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { z } from "zod";
 import { currentBroker } from "@/lib/auth/current-broker";
-import { canAccessAdmin, isUserDisabled } from "@/lib/auth/permissions";
+import { canUseMailflow, isUserDisabled } from "@/lib/auth/permissions";
 import { auditLog } from "@/lib/audit";
 import {
   assistantConfigured,
@@ -35,7 +35,7 @@ export async function POST(req: Request) {
   const broker = await currentBroker();
   if (
     (await isUserDisabled(broker.id)) ||
-    !(await canAccessAdmin(broker.id))
+    !(await canUseMailflow(broker.id))
   ) {
     return NextResponse.json({ error: "Mailflow access required." }, { status: 403 });
   }

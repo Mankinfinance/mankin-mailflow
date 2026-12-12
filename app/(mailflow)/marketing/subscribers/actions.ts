@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { currentBroker } from "@/lib/auth/current-broker";
-import { canAccessAdmin } from "@/lib/auth/permissions";
+import { canUseMailflow } from "@/lib/auth/permissions";
 import { repos } from "@/lib/db/repos";
 import { auditLog } from "@/lib/audit";
 import { buildHistoryEvents } from "@/lib/campaigns/subscribers";
@@ -43,7 +43,7 @@ export async function tagContactsAction(
   tag: string,
 ): Promise<void> {
   const broker = await currentBroker();
-  if (!(await canAccessAdmin(broker.id))) return;
+  if (!(await canUseMailflow(broker.id))) return;
 
   const label = tag.trim().slice(0, MAX_TAG_LENGTH);
   if (!label) return;
@@ -76,7 +76,7 @@ export async function untagContactsAction(
   tag: string,
 ): Promise<void> {
   const broker = await currentBroker();
-  if (!(await canAccessAdmin(broker.id))) return;
+  if (!(await canUseMailflow(broker.id))) return;
 
   const targets = normaliseEmails(emails);
   if (targets.length === 0) return;
@@ -107,7 +107,7 @@ export async function contactHistoryAction(
   | { ok: false; error: string }
 > {
   const broker = await currentBroker();
-  if (!(await canAccessAdmin(broker.id))) {
+  if (!(await canUseMailflow(broker.id))) {
     return { ok: false, error: "Admin access required." };
   }
   const address = String(email ?? "").trim().toLowerCase().slice(0, 320);
@@ -166,7 +166,7 @@ export async function addContactsAction(input: {
   origin: "manual" | "import";
 }): Promise<AddContactsResult | { ok: false; error: string }> {
   const broker = await currentBroker();
-  if (!(await canAccessAdmin(broker.id))) {
+  if (!(await canUseMailflow(broker.id))) {
     return { ok: false, error: "Admin access required to add contacts." };
   }
   if (!Array.isArray(input.rows) || input.rows.length === 0) {
@@ -261,7 +261,7 @@ export async function addContactsAction(input: {
  *  opt-out stay; they just stop being a contact. */
 export async function removeFromListAction(email: string): Promise<{ ok: boolean }> {
   const broker = await currentBroker();
-  if (!(await canAccessAdmin(broker.id))) return { ok: false };
+  if (!(await canUseMailflow(broker.id))) return { ok: false };
   const address = String(email ?? "").trim().toLowerCase();
   if (!address) return { ok: false };
   await repos().marketingContact.remove(address);
@@ -284,7 +284,7 @@ export async function setContactDateAction(
   date: string | null,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const broker = await currentBroker();
-  if (!(await canAccessAdmin(broker.id))) return { ok: false, error: "Admin access required." };
+  if (!(await canUseMailflow(broker.id))) return { ok: false, error: "Admin access required." };
   const address = String(email ?? "").trim().toLowerCase();
   if (!isEmail(address)) return { ok: false, error: "That isn't an email address." };
   const { dateFields } = await currentSettings();

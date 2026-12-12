@@ -19,9 +19,13 @@ import {
 export function CampaignControls({
   id,
   status,
+  readOnly = false,
 }: {
   id: string;
   status: string;
+  /** Someone else's campaign, for a member: only Duplicate, which gives
+   *  them their own copy. Nothing on screen is theirs to save first. */
+  readOnly?: boolean;
 }) {
   const router = useRouter();
   const [error, setError] = React.useState<string | null>(null);
@@ -38,7 +42,7 @@ export function CampaignControls({
 
   return (
     <div className="flex items-center gap-2">
-      {(status === "sending" || status === "scheduled") && (
+      {!readOnly && (status === "sending" || status === "scheduled") && (
         <button
           type="button"
           disabled={pending}
@@ -48,7 +52,7 @@ export function CampaignControls({
           Pause
         </button>
       )}
-      {status === "paused" && (
+      {!readOnly && status === "paused" && (
         <button
           type="button"
           disabled={pending}
@@ -65,7 +69,7 @@ export function CampaignControls({
           setError(null);
           startTransition(async () => {
             // Save the editor first, so the copy has what's on screen.
-            if (!(await flushPendingSave())) {
+            if (!readOnly && !(await flushPendingSave())) {
               setError("Save the campaign first: there's a problem with it above.");
               return;
             }
@@ -79,7 +83,7 @@ export function CampaignControls({
       >
         Duplicate
       </button>
-      {status !== "sending" && (
+      {!readOnly && status !== "sending" && (
         <button
           type="button"
           disabled={pending}

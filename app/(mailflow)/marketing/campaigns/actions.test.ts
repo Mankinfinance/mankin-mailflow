@@ -3,7 +3,12 @@ import { describe, it, expect, vi } from "vitest";
 vi.mock("@/lib/auth/current-broker", () => ({
   currentBroker: async () => ({ id: "na", name: "Nathan Austin" }),
 }));
-vi.mock("@/lib/auth/permissions", () => ({ canAccessAdmin: async () => true }));
+let role: "admin" | "member" | null = "admin";
+vi.mock("@/lib/auth/permissions", () => ({
+  canAccessAdmin: async () => role === "admin",
+  canUseMailflow: async () => role !== null,
+  mailflowRole: async () => role,
+}));
 vi.mock("@/lib/audit", () => ({ auditLog: async () => {} }));
 vi.mock("next/cache", () => ({
   revalidatePath: () => {},
@@ -11,7 +16,13 @@ vi.mock("next/cache", () => ({
   unstable_cache: (fn: (...a: unknown[]) => unknown) => fn,
 }));
 
-const { duplicateCampaignAction } = await import("./actions");
+const {
+  duplicateCampaignAction,
+  saveCampaignAction,
+  deleteCampaignAction,
+  unsuppressEmailAction,
+  createCampaignAction,
+} = await import("./actions");
 const { repos } = await import("@/lib/db/repos");
 
 describe("duplicateCampaignAction", () => {
@@ -60,5 +71,87 @@ describe("duplicateCampaignAction", () => {
       ok: false,
       error: "That campaign no longer exists.",
     });
+  });
+});
+
+describe("someone given Mailflow on its own (Nathan, here)", () => {
+  async function draftFrom(fromBrokerId: string) {
+    return repos().campaign.create({
+      name: "Spring update",
+      subject: "Hi",
+      body: "Hello",
+      status: "draft",
+      audience: { sources: ["settlements"] },
+      fromBrokerId,
+      createdBy: fromBrokerId,
+    });
+  }
+  const input = (id: string, fromBrokerId: string) => ({
+    id,
+    name: "Spring update",
+    subject: "Hi",
+    preheader: "",
+    subjectB: "",
+    abTestPercent: 0,
+    body: "Hello again",
+    fromBrokerId,
+    audience: { sources: ["settlements"] },
+    trackOpens: true,
+    trackClicks: true,
+  });
+
+  it("writes and saves their own campaign", async () => {
+    role = "member";
+    const created = await createCampaignAction("Mine");
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    expect((await repos().campaign.get(created.id))!.fromBrokerId).toBe("na");
+    expect((await saveCampaignAction(input(created.id, "na"))).ok).toBe(true);
+    role = "admin";
+  });
+
+  it("can't send theirs as someone else", async () => {
+    role = "member";
+    const mine = await draftFrom("na");
+    const r = await saveCampaignAction(input(mine.id, "mm"));
+    expect(r.ok).toBe(false);
+    expect((await repos().campaign.get(mine.id))!.fromBrokerId).toBe("na");
+    role = "admin";
+  });
+
+  it("can't change or delete someone else's", async () => {
+    role = "member";
+    const michaels = await draftFrom("mm");
+    expect((await saveCampaignAction(input(michaels.id, "mm"))).ok).toBe(false);
+    expect((await deleteCampaignAction(michaels.id)).ok).toBe(false);
+    expect(await repos().campaign.get(michaels.id)).not.toBeNull();
+    role = "admin";
+  });
+
+  it("gets their own copy when they duplicate someone else's", async () => {
+    role = "member";
+    const michaels = await draftFrom("mm");
+    const r = await duplicateCampaignAction(michaels.id);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect((await repos().campaign.get(r.id))!.fromBrokerId).toBe("na");
+    role = "admin";
+  });
+
+  it("can't take someone off the do-not-market register", async () => {
+    role = "member";
+    expect((await unsuppressEmailAction("someone@example.com")).ok).toBe(false);
+    role = "admin";
+  });
+
+  it("an admin can still do all of it", async () => {
+    role = "admin";
+    const michaels = await draftFrom("mm");
+    expect((await saveCampaignAction(input(michaels.id, "rl"))).ok).toBe(true);
+  });
+
+  it("nobody else gets in", async () => {
+    role = null;
+    expect((await createCampaignAction("Nope")).ok).toBe(false);
+    role = "admin";
   });
 });

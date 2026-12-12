@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { currentBroker } from "@/lib/auth/current-broker";
-import { canAccessAdmin, isUserDisabled } from "@/lib/auth/permissions";
+import { canUseMailflow, isUserDisabled } from "@/lib/auth/permissions";
 import { MailflowAssistant } from "@/components/mailflow/Assistant";
 import { NativeAppChrome } from "@/components/mailflow/NativeAppChrome";
 
@@ -9,7 +9,7 @@ import { NativeAppChrome } from "@/components/mailflow/NativeAppChrome";
  *
  * Separate from the (dashboard) group because Mailflow carries its own
  * left navigation; the two share the app's tokens and auth, not their
- * chrome. Admin-gated at the layout so a deep link into any marketing
+ * chrome. Access-gated at the layout so a deep link into any marketing
  * screen bounces the same way, rather than each page repeating the check.
  */
 
@@ -27,7 +27,8 @@ export default async function MailflowLayout({
      from Mailflow produced a 404 that read as a broken product rather
      than a closed door. */
   if (await isUserDisabled(broker.id)) redirect("/no-access");
-  if (!(await canAccessAdmin(broker.id))) redirect("/no-access");
+  /* LoanFlow admins, and anyone given Mailflow in its Settings. */
+  if (!(await canUseMailflow(broker.id))) redirect("/no-access");
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-paper">

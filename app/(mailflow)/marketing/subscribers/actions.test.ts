@@ -3,7 +3,12 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("@/lib/auth/current-broker", () => ({
   currentBroker: async () => ({ id: "mm", name: "Michael Mankin" }),
 }));
-vi.mock("@/lib/auth/permissions", () => ({ canAccessAdmin: async () => true }));
+let role: "admin" | "member" | null = "admin";
+vi.mock("@/lib/auth/permissions", () => ({
+  canAccessAdmin: async () => role === "admin",
+  canUseMailflow: async () => role !== null,
+  mailflowRole: async () => role,
+}));
 vi.mock("@/lib/audit", () => ({ auditLog: async () => {} }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, unstable_cache: (fn: unknown) => fn }));
 

@@ -16,6 +16,8 @@ import {
 import { cn } from "@/lib/cn";
 import { MailflowLogo } from "@/components/brand/MailflowLogo";
 import { MobileNav } from "./MobileNav";
+import { currentBroker } from "@/lib/auth/current-broker";
+import { mailflowRole } from "@/lib/auth/permissions";
 import { LOANFLOW_URL } from "@/lib/loanflow-url";
 
 /**
@@ -50,7 +52,8 @@ interface NavEntry {
   label: string;
   href: string;
   icon: React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>;
-  /** Destinations the design specifies but that have no backend yet. */
+  /** Admins only: hidden from people given Mailflow on its own. */
+  adminOnly?: boolean;
 }
 
 const NAV: NavEntry[] = [
@@ -73,8 +76,8 @@ const NAV: NavEntry[] = [
   /* Below the file manager and above Settings: it is configuration,
      but configuration somebody checks when something looks wrong,
      which is not the same as a setting you fill in once. */
-  { key: "webhooks", label: "Webhooks", href: "/marketing/webhooks", icon: Webhook },
-  { key: "settings", label: "Settings", href: "/marketing/settings", icon: Settings },
+  { key: "webhooks", label: "Webhooks", href: "/marketing/webhooks", icon: Webhook, adminOnly: true },
+  { key: "settings", label: "Settings", href: "/marketing/settings", icon: Settings, adminOnly: true },
 ];
 
 interface MailflowNavProps {
@@ -84,20 +87,22 @@ interface MailflowNavProps {
 }
 
 /* Below md the rail folds into a drawer; the links are the same. */
-export function MailflowNav({ active, footer }: MailflowNavProps) {
+export async function MailflowNav({ active, footer }: MailflowNavProps) {
+  const isAdmin = (await mailflowRole((await currentBroker()).id)) === "admin";
+  const items = NAV.filter((item) => isAdmin || !item.adminOnly);
   return (
     <>
       <nav className="hidden w-[200px] shrink-0 flex-col border-r border-hairline bg-surface px-3 pb-[calc(14px+env(safe-area-inset-bottom))] pt-[calc(14px+env(safe-area-inset-top))] md:flex">
-        <NavBody active={active} footer={footer} />
+        <NavBody active={active} footer={footer} items={items} />
       </nav>
       <MobileNav>
-        <NavBody active={active} footer={footer} />
+        <NavBody active={active} footer={footer} items={items} />
       </MobileNav>
     </>
   );
 }
 
-function NavBody({ active, footer }: MailflowNavProps) {
+function NavBody({ active, footer, items }: MailflowNavProps & { items: NavEntry[] }) {
   return (
     <>
       {/* Which product you are in. Every screen inside /marketing carries
@@ -136,7 +141,7 @@ function NavBody({ active, footer }: MailflowNavProps) {
       </a>
 
       <div className="mt-3 flex flex-col gap-px">
-        {NAV.map((item) => {
+        {items.map((item) => {
           const Icon = item.icon;
           const isActive = item.key === active;
           const className = cn(

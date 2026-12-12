@@ -1857,3 +1857,22 @@ export const webhookDeliveries = pgTable(
 
 export type WebhookDeliveryRow = typeof webhookDeliveries.$inferSelect;
 export type NewWebhookDelivery = typeof webhookDeliveries.$inferInsert;
+
+/* -------------------------------------------------------------------------- */
+/* mailflow_members — who can use Mailflow without being a LoanFlow admin     */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Team members given Mailflow on its own. LoanFlow admins always have
+ * it; a member here can write and send campaigns and sequences as
+ * themselves, but not change Settings, webhooks, exports or this list.
+ */
+export const mailflowMembers = pgTable("mailflow_members", {
+  teamId: text("team_id").primaryKey(),
+  addedBy: text("added_by").notNull(),
+  addedAt: timestamp("added_at", { withTimezone: true })
+    .notNull()
+    .default(sql`now()`),
+});
+
+export type MailflowMemberRow = typeof mailflowMembers.$inferSelect;

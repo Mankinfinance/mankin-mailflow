@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { currentBroker } from "@/lib/auth/current-broker";
-import { canAccessAdmin } from "@/lib/auth/permissions";
+import { canUseMailflow } from "@/lib/auth/permissions";
 import { repos } from "@/lib/db/repos";
 import { auditLog } from "@/lib/audit";
 
@@ -17,7 +17,7 @@ export async function setAltTextAction(
   altText: string,
 ): Promise<void> {
   const broker = await currentBroker();
-  if (!(await canAccessAdmin(broker.id))) return;
+  if (!(await canUseMailflow(broker.id))) return;
 
   await repos().media.update(id, { altText: altText.trim().slice(0, 300) });
   revalidatePath("/marketing/files");
@@ -25,7 +25,7 @@ export async function setAltTextAction(
 
 export async function deleteFileAction(id: string): Promise<void> {
   const broker = await currentBroker();
-  if (!(await canAccessAdmin(broker.id))) return;
+  if (!(await canUseMailflow(broker.id))) return;
 
   const file = await repos().media.get(id);
   if (!file) return;

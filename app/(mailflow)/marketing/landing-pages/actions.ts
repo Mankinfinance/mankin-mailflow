@@ -1,9 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { currentBroker } from "@/lib/auth/current-broker";
-import { canAccessAdmin } from "@/lib/auth/permissions";
 import { repos } from "@/lib/db/repos";
+import { requireMailflow } from "@/lib/auth/mailflow-access";
 import { auditLog } from "@/lib/audit";
 import {
   PAGE_TEMPLATES,
@@ -18,16 +17,6 @@ import {
 type Result<T = undefined> =
   | ({ ok: true } & (T extends undefined ? object : T))
   | { ok: false; error: string };
-
-async function requireAdmin(): Promise<
-  { ok: true; brokerId: string } | { ok: false; error: string }
-> {
-  const broker = await currentBroker();
-  if (!(await canAccessAdmin(broker.id))) {
-    return { ok: false, error: "Admin access required to manage pages." };
-  }
-  return { ok: true, brokerId: broker.id };
-}
 
 /**
  * Find a slug nobody else is using.
@@ -50,7 +39,7 @@ async function availableSlug(base: string, excludeId?: string): Promise<string> 
 export async function createPageAction(
   templateId: string | null,
 ): Promise<Result<{ id: string }>> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const template = templateId
@@ -86,7 +75,7 @@ export async function savePageAction(input: {
   slug: string;
   config: unknown;
 }): Promise<Result<{ slug: string }>> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const parsed = PageConfigSchema.safeParse(input.config);
@@ -132,7 +121,7 @@ export async function savePageAction(input: {
 /** Publish. Validated first — a published page with a form-shaped hole
  *  in it is worse than an unpublished one. */
 export async function publishPageAction(id: string): Promise<Result> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const page = await repos().landingPage.get(id);
@@ -160,7 +149,7 @@ export async function publishPageAction(id: string): Promise<Result> {
 }
 
 export async function unpublishPageAction(id: string): Promise<Result> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
   await repos().landingPage.update(id, { status: "draft" });
   await auditLog({
@@ -174,7 +163,7 @@ export async function unpublishPageAction(id: string): Promise<Result> {
 }
 
 export async function deletePageAction(id: string): Promise<Result> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const page = await repos().landingPage.get(id);

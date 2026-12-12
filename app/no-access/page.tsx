@@ -29,7 +29,8 @@ export default function NoAccessPage() {
       </h1>
       <p className="mt-4 text-center text-[14px] leading-[1.6] text-ink-soft">
         Your account is signed in but does not have access to Mailflow.
-        Sending to the client book is limited to administrators.
+        Sending to the client book is limited to admins and the people they
+        give Mailflow to.
       </p>
       <p className="mt-3 text-center text-[13px] leading-[1.6] text-ink-mute">
         If you think that is wrong, ask Michael to grant you access.

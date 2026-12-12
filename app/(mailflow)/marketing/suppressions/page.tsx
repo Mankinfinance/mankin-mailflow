@@ -1,3 +1,4 @@
+import { mailflowRole } from "@/lib/auth/permissions";
 import { MailflowNav } from "@/components/mailflow/MailflowNav";
 import { unsubscribeReasonLabel } from "@/lib/campaigns/unsubscribe-reasons";
 import { ExportCsvLink } from "@/components/mailflow/ExportCsvLink";
@@ -22,6 +23,7 @@ export const metadata = { title: "Do-not-market register · Mailflow" };
  */
 export default async function SuppressionsPage() {
   const broker = await currentBroker();
+  const isAdmin = (await mailflowRole(broker.id)) === "admin";
   const [suppressions, campaigns] = await Promise.all([
     repos().campaign.listSuppressions(),
     repos().campaign.list(),
@@ -63,6 +65,7 @@ export default async function SuppressionsPage() {
           />
           <div className="max-w-[860px]">
             <SuppressionRegister
+              canRemove={isAdmin}
               rows={rows}
               brokers={TEAM.filter((m) => m.email).map((m) => ({
                 id: m.id,

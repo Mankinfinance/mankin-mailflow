@@ -1,3 +1,4 @@
+import { mailflowRole } from "@/lib/auth/permissions";
 import { notFound } from "next/navigation";
 import { MailflowNav } from "@/components/mailflow/MailflowNav";
 import { MailflowTopBar } from "@/components/mailflow/MailflowTopBar";
@@ -28,6 +29,10 @@ export default async function AutomationPage({
 
   const automation = await repos().automation.get(id);
   if (!automation) notFound();
+  /* Someone given Mailflow on its own changes only sequences that send
+     under their name; anyone else's is shown read-only. */
+  const mine =
+    (await mailflowRole(broker.id)) === "admin" || automation.fromBrokerId === broker.id;
 
   const parsed = AutomationFlowSchema.safeParse(automation.flow);
   const [stats, runs, settings, tagCounts] = await Promise.all([
@@ -124,9 +129,16 @@ export default async function AutomationPage({
             title={automation.name}
             context={context}
             actions={
-              <AutomationControls id={automation.id} status={automation.status} />
+              mine ? <AutomationControls id={automation.id} status={automation.status} /> : undefined
             }
           />
+
+          {!mine && (
+            <p className="mb-4 rounded-md border border-hairline bg-paper-warm px-3 py-2 text-[12px] text-ink-soft">
+              This sequence sends under {teamMember(automation.fromBrokerId).name}&apos;s name, so only
+              they or an admin can change it.
+            </p>
+          )}
 
           {problems.length > 0 && automation.status !== "live" && (
             <div
@@ -148,7 +160,7 @@ export default async function AutomationPage({
             </div>
           )}
 
-          {picks && parsed.success && (
+          {mine && picks && parsed.success && (
             <TriggerTargetPicker
               automationId={automation.id}
               kind={picks.kind}
@@ -163,7 +175,7 @@ export default async function AutomationPage({
             />
           )}
 
-          {parsed.success && parsed.data.trigger.kind === "date" && (
+          {mine && parsed.success && parsed.data.trigger.kind === "date" && (
             <DateTriggerPicker
               automationId={automation.id}
               current={{
@@ -176,7 +188,7 @@ export default async function AutomationPage({
             />
           )}
 
-          {parsed.success && (
+          {mine && parsed.success && (
             <GoalPicker
               automationId={automation.id}
               current={parsed.data.goal ?? null}
@@ -190,6 +202,7 @@ export default async function AutomationPage({
             <AutomationEditor
               automationId={automation.id}
               live={automation.status === "live"}
+              readOnly={!mine}
               fromBrokerId={automation.fromBrokerId}
               fromName={teamMember(automation.fromBrokerId).name}
               signature={settings.signature}

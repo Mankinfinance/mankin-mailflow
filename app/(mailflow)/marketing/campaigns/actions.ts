@@ -1,9 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { currentBroker } from "@/lib/auth/current-broker";
-import { canAccessAdmin } from "@/lib/auth/permissions";
 import { repos } from "@/lib/db/repos";
+import { OWN_NAME_ONLY, mayActAs, requireMailflow, requireMailflowAdmin } from "@/lib/auth/mailflow-access";
 import { blockedForCampaign } from "@/lib/campaigns/preferences";
 import { auditLog } from "@/lib/audit";
 import { currentSettings } from "@/lib/mailflow/current-settings";
@@ -41,16 +40,6 @@ type Result<T = undefined> =
   | ({ ok: true } & (T extends undefined ? object : T))
   | { ok: false; error: string };
 
-const DENIED = "Admin access required to manage campaigns.";
-
-async function requireAdmin(): Promise<
-  { ok: true; brokerId: string } | { ok: false; error: string }
-> {
-  const broker = await currentBroker();
-  if (!(await canAccessAdmin(broker.id))) return { ok: false, error: DENIED };
-  return { ok: true, brokerId: broker.id };
-}
-
 /* -------------------------------------------------------------------------- */
 /* Drafting                                                                   */
 /* -------------------------------------------------------------------------- */
@@ -58,7 +47,7 @@ async function requireAdmin(): Promise<
 export async function createCampaignAction(
   name: string,
 ): Promise<Result<{ id: string }>> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const trimmed = name.trim();
@@ -102,7 +91,7 @@ export interface CampaignDraftInput {
 export async function saveCampaignAction(
   input: CampaignDraftInput,
 ): Promise<Result> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const campaign = await repos().campaign.get(input.id);
@@ -112,6 +101,11 @@ export async function saveCampaignAction(
       ok: false,
       error: `A campaign that is ${campaign.status} can no longer be edited.`,
     };
+  }
+  /* A member writes and sends only as themselves: they can't edit
+     someone else's campaign, or switch theirs to another sender. */
+  if (!mayActAs(auth, campaign.fromBrokerId) || !mayActAs(auth, input.fromBrokerId)) {
+    return { ok: false, error: OWN_NAME_ONLY };
   }
 
   const parsed = AudienceFilterSchema.safeParse(input.audience);
@@ -194,7 +188,7 @@ export async function saveCampaignAction(
 export async function duplicateCampaignAction(
   id: string,
 ): Promise<Result<{ id: string }>> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const original = await repos().campaign.get(id);
@@ -208,7 +202,8 @@ export async function duplicateCampaignAction(
     body: original.body,
     status: "draft",
     audience: original.audience,
-    fromBrokerId: original.fromBrokerId,
+    /* A member's copy of someone else's campaign comes from them. */
+    fromBrokerId: auth.isAdmin ? original.fromBrokerId : auth.brokerId,
     createdBy: auth.brokerId,
     trackOpens: original.trackOpens,
     trackClicks: original.trackClicks,
@@ -226,11 +221,12 @@ export async function duplicateCampaignAction(
 }
 
 export async function deleteCampaignAction(id: string): Promise<Result> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const campaign = await repos().campaign.get(id);
   if (!campaign) return { ok: false, error: "Campaign not found." };
+  if (!mayActAs(auth, campaign.fromBrokerId)) return { ok: false, error: OWN_NAME_ONLY };
   if (campaign.status === "sending") {
     return {
       ok: false,
@@ -285,7 +281,7 @@ export async function previewAudienceAction(
   filter: unknown,
   topicId?: string | null,
 ): Promise<Result<{ preview: AudiencePreview }>> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const parsed = AudienceFilterSchema.safeParse(filter);
@@ -404,11 +400,12 @@ async function resolveFor(filter: AudienceFilter) {
 export async function sendTestAction(
   id: string,
 ): Promise<Result<{ to: string }>> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const campaign = await repos().campaign.get(id);
   if (!campaign) return { ok: false, error: "Campaign not found." };
+  if (!mayActAs(auth, campaign.fromBrokerId)) return { ok: false, error: OWN_NAME_ONLY };
   if (!campaign.subject.trim() || !campaign.body.trim()) {
     return { ok: false, error: "Write a subject and a body first." };
   }
@@ -472,11 +469,12 @@ export interface StartCampaignInput {
 export async function startCampaignAction(
   input: StartCampaignInput,
 ): Promise<Result<{ recipients: number; scheduled: boolean }>> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const campaign = await repos().campaign.get(input.id);
   if (!campaign) return { ok: false, error: "Campaign not found." };
+  if (!mayActAs(auth, campaign.fromBrokerId)) return { ok: false, error: OWN_NAME_ONLY };
   if (!isEditable(campaign.status as CampaignStatus)) {
     return { ok: false, error: `This campaign is already ${campaign.status}.` };
   }
@@ -590,11 +588,12 @@ export async function startCampaignAction(
 
 /** Stop a send mid-flight. The queue is left intact so it can resume. */
 export async function pauseCampaignAction(id: string): Promise<Result> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const campaign = await repos().campaign.get(id);
   if (!campaign) return { ok: false, error: "Campaign not found." };
+  if (!mayActAs(auth, campaign.fromBrokerId)) return { ok: false, error: OWN_NAME_ONLY };
   if (campaign.status !== "sending" && campaign.status !== "scheduled") {
     return { ok: false, error: `Nothing to pause — this is ${campaign.status}.` };
   }
@@ -611,11 +610,12 @@ export async function pauseCampaignAction(id: string): Promise<Result> {
 
 /** Put a paused campaign back in the cron's hands. */
 export async function resumeCampaignAction(id: string): Promise<Result> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const campaign = await repos().campaign.get(id);
   if (!campaign) return { ok: false, error: "Campaign not found." };
+  if (!mayActAs(auth, campaign.fromBrokerId)) return { ok: false, error: OWN_NAME_ONLY };
   if (campaign.status !== "paused") {
     return { ok: false, error: "Only a paused campaign can resume." };
   }
@@ -637,7 +637,7 @@ export async function resumeCampaignAction(id: string): Promise<Result> {
 /** Add someone by hand — for the opt-outs that arrive by phone or reply
  *  rather than through the unsubscribe link. */
 export async function suppressEmailAction(email: string): Promise<Result> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const trimmed = email.trim().toLowerCase();
@@ -669,7 +669,7 @@ export async function suppressEmailAction(email: string): Promise<Result> {
  * the register.
  */
 export async function suppressManyAction(emails: string[]): Promise<void> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return;
 
   for (const raw of emails) {
@@ -698,7 +698,7 @@ export async function suppressManyAction(emails: string[]): Promise<void> {
 /** Take someone off the do-not-market list — only ever on their own
  *  request, which is why it is audited by name. */
 export async function unsuppressEmailAction(email: string): Promise<Result> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflowAdmin();
   if (!auth.ok) return auth;
 
   await repos().campaign.unsuppress(email);
@@ -728,7 +728,7 @@ export async function saveSegmentAction(args: {
   description: string;
   filter: unknown;
 }): Promise<Result<{ id: string }>> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const name = args.name.trim();
@@ -777,7 +777,7 @@ export async function saveSegmentAction(args: {
 }
 
 export async function deleteSegmentAction(id: string): Promise<Result> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const existing = await repos().segment.get(id);
@@ -802,7 +802,7 @@ export async function deleteSegmentAction(id: string): Promise<Result> {
 export async function segmentReachAction(
   id: string,
 ): Promise<Result<{ count: number }>> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const segment = await repos().segment.get(id);
@@ -832,7 +832,7 @@ export async function segmentReachAction(
 export async function followUpNonOpenersAction(
   campaignId: string,
 ): Promise<Result<{ id: string; reach: number }>> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const original = await repos().campaign.get(campaignId);
@@ -863,7 +863,7 @@ export async function followUpNonOpenersAction(
     body: original.body,
     status: "draft",
     audience: filter,
-    fromBrokerId: original.fromBrokerId,
+    fromBrokerId: auth.isAdmin ? original.fromBrokerId : auth.brokerId,
     createdBy: auth.brokerId,
   });
 

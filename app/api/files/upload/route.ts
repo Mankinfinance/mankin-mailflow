@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { currentBroker } from "@/lib/auth/current-broker";
-import { canAccessAdmin } from "@/lib/auth/permissions";
+import { canUseMailflow } from "@/lib/auth/permissions";
 import { repos } from "@/lib/db/repos";
 import { auditLog } from "@/lib/audit";
 import { MAX_FILE_BYTES, checkUpload } from "@/lib/media/types";
@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
   const broker = await currentBroker();
-  if (!(await canAccessAdmin(broker.id))) {
+  if (!(await canUseMailflow(broker.id))) {
     return NextResponse.json(
       { ok: false, error: "Admin access required to upload files." },
       { status: 403 },

@@ -33,6 +33,7 @@ import {
 export function AutomationEditor({
   automationId,
   live,
+  readOnly = false,
   fromBrokerId,
   fromName,
   signature,
@@ -43,6 +44,8 @@ export function AutomationEditor({
 }: {
   automationId: string;
   live: boolean;
+  /** Someone else's sequence, for a member: shown, not changed. */
+  readOnly?: boolean;
   fromBrokerId: string;
   fromName: string;
   signature?: SignatureSettings;
@@ -82,12 +85,16 @@ export function AutomationEditor({
             {addError}
           </p>
         )}
-        <CanvasShape.Provider value={{ editable: !live, busy: adding, onAdd }}>
-          <CanvasSelection.Provider value={{ selectedId, onSelect: setSelectedId }}>
-            <AutomationCanvas {...canvas} />
-          </CanvasSelection.Provider>
-        </CanvasShape.Provider>
-        {!node && (
+        {readOnly ? (
+          <AutomationCanvas {...canvas} />
+        ) : (
+          <CanvasShape.Provider value={{ editable: !live, busy: adding, onAdd }}>
+            <CanvasSelection.Provider value={{ selectedId, onSelect: setSelectedId }}>
+              <AutomationCanvas {...canvas} />
+            </CanvasSelection.Provider>
+          </CanvasShape.Provider>
+        )}
+        {!node && !readOnly && (
           <p className="mt-2 text-center text-[11.5px] text-ink-mute">
             {live
               ? "Click a step to change its email or timing. To add or remove steps, pause the sequence first."
@@ -95,7 +102,7 @@ export function AutomationEditor({
           </p>
         )}
       </div>
-      {node && (
+      {node && !readOnly && (
         <StepPanel
           key={node.id}
           automationId={automationId}

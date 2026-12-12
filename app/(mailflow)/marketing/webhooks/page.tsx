@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { mailflowRole } from "@/lib/auth/permissions";
 import { MailflowNav } from "@/components/mailflow/MailflowNav";
 import { MailflowTopBar } from "@/components/mailflow/MailflowTopBar";
 import { MailflowContent, PageTitle } from "@/components/mailflow/MailflowPage";
@@ -20,6 +22,9 @@ export const metadata = { title: "Webhooks · Mailflow" };
  */
 export default async function WebhooksPage() {
   const broker = await currentBroker();
+  /* Admins only. Someone given Mailflow on its own doesn't see the
+     link, and a typed address lands them back on the dashboard. */
+  if ((await mailflowRole(broker.id)) !== "admin") redirect("/marketing");
   const rows = await repos().webhook.listEndpoints();
 
   const endpoints: EndpointView[] = await Promise.all(

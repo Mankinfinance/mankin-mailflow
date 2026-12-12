@@ -1,9 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { currentBroker } from "@/lib/auth/current-broker";
-import { canAccessAdmin } from "@/lib/auth/permissions";
 import { repos } from "@/lib/db/repos";
+import { requireMailflow } from "@/lib/auth/mailflow-access";
 import { auditLog } from "@/lib/audit";
 import { defaultAudienceFilter } from "@/lib/campaigns/types";
 import {
@@ -24,15 +23,6 @@ type Result<T = undefined> =
   | ({ ok: true } & (T extends undefined ? object : T))
   | { ok: false; error: string };
 
-const DENIED = "Admin access required to manage templates.";
-
-async function requireAdmin(): Promise<
-  { ok: true; brokerId: string } | { ok: false; error: string }
-> {
-  const broker = await currentBroker();
-  if (!(await canAccessAdmin(broker.id))) return { ok: false, error: DENIED };
-  return { ok: true, brokerId: broker.id };
-}
 
 export interface SaveTemplateInput {
   /** Omitted for a new template. */
@@ -47,7 +37,7 @@ export interface SaveTemplateInput {
 export async function saveTemplateAction(
   input: SaveTemplateInput,
 ): Promise<Result<{ id: string }>> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const name = input.name.trim();
@@ -91,7 +81,7 @@ export async function saveTemplateAction(
 }
 
 export async function deleteTemplateAction(id: string): Promise<Result> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const existing = await repos().emailTemplate.get(id);
@@ -119,7 +109,7 @@ export async function startCampaignFromTemplateAction(args: {
   source: "saved" | "built-in";
   id: string;
 }): Promise<Result<{ campaignId: string }>> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   let name: string;
@@ -181,7 +171,7 @@ export async function saveCampaignAsTemplateAction(args: {
   category: TemplateCategory;
   description: string;
 }): Promise<Result<{ id: string }>> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const campaign = await repos().campaign.get(args.campaignId);

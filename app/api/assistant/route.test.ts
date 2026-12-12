@@ -9,6 +9,7 @@ vi.mock("@/lib/auth/current-broker", () => ({
 vi.mock("@/lib/auth/permissions", () => ({
   isUserDisabled: async () => access.disabled,
   canAccessAdmin: async () => access.admin,
+  canUseMailflow: async () => access.admin,
 }));
 vi.mock("@/lib/audit", () => ({
   auditLog: async (entry: { action: string; meta: Record<string, unknown> }) => {

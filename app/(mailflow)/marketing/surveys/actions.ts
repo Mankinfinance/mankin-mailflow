@@ -1,9 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { currentBroker } from "@/lib/auth/current-broker";
-import { canAccessAdmin } from "@/lib/auth/permissions";
 import { repos } from "@/lib/db/repos";
+import { requireMailflow } from "@/lib/auth/mailflow-access";
 import { auditLog } from "@/lib/audit";
 import { SURVEY_TEMPLATES, SurveyConfigSchema } from "@/lib/surveys/types";
 
@@ -12,21 +11,11 @@ type Result<T = undefined> =
   | { ok: false; error: string };
 
 /** Same local gate the other marketing actions use. */
-async function requireAdmin(): Promise<
-  { ok: true; brokerId: string } | { ok: false; error: string }
-> {
-  const broker = await currentBroker();
-  if (!(await canAccessAdmin(broker.id))) {
-    return { ok: false, error: "Admin access required to manage surveys." };
-  }
-  return { ok: true, brokerId: broker.id };
-}
-
 export async function createSurveyAction(
   templateId: string,
   name: string,
 ): Promise<Result<{ id: string }>> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const template = SURVEY_TEMPLATES.find((t) => t.id === templateId);
@@ -62,7 +51,7 @@ export async function setSurveyStatusAction(
   id: string,
   status: "draft" | "live" | "closed",
 ): Promise<Result> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const survey = await repos().survey.get(id);
@@ -88,7 +77,7 @@ export async function setSurveyStatusAction(
 }
 
 export async function deleteSurveyAction(id: string): Promise<Result> {
-  const auth = await requireAdmin();
+  const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const survey = await repos().survey.get(id);

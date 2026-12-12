@@ -1,8 +1,14 @@
+import { redirect } from "next/navigation";
+import { mailflowRole } from "@/lib/auth/permissions";
 import { MailflowNav } from "@/components/mailflow/MailflowNav";
 import { MailflowTopBar } from "@/components/mailflow/MailflowTopBar";
 import { MailflowContent, PageTitle } from "@/components/mailflow/MailflowPage";
 import { SettingsForm } from "@/components/mailflow/SettingsForm";
 import { SignatureForm } from "@/components/mailflow/SignatureForm";
+import { MailflowAccess, type AccessRow } from "@/components/mailflow/MailflowAccess";
+import { listMailflowMembers } from "@/lib/mailflow-members";
+import { canAccessAdmin } from "@/lib/auth/permissions";
+import { TEAM } from "@/lib/team";
 import { DatabasePanel } from "@/components/mailflow/DatabasePanel";
 import { SenderAuthCard } from "@/components/mailflow/SenderAuthCard";
 import { ConnectionTests } from "@/components/mailflow/ConnectionTests";
@@ -32,6 +38,9 @@ export const metadata = { title: "Settings · Mailflow" };
  */
 export default async function MailflowSettingsPage() {
   const broker = await currentBroker();
+  /* Admins only. Someone given Mailflow on its own doesn't see the
+     link, and a typed address lands them back on the dashboard. */
+  if ((await mailflowRole(broker.id)) !== "admin") redirect("/marketing");
 
   /* Each source falls back on its own, so this page (and the Set up the
      tables button on it) still opens when the database is behind. */
@@ -108,8 +117,23 @@ export default async function MailflowSettingsPage() {
             initial={settings.signature}
             postalAddress={settings.postalAddress}
           />
+          <MailflowAccess rows={await accessRows()} />
         </MailflowContent>
       </div>
     </>
+  );
+}
+
+/** Everyone on the team with a mailbox, and whether they have Mailflow. */
+async function accessRows(): Promise<AccessRow[]> {
+  const members = new Set(await listMailflowMembers());
+  return Promise.all(
+    TEAM.filter((m) => m.email).map(async (m) => ({
+      id: m.id,
+      name: m.name,
+      role: m.role,
+      admin: await canAccessAdmin(m.id),
+      member: members.has(m.id),
+    })),
   );
 }

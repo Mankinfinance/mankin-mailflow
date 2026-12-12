@@ -45,10 +45,13 @@ export function SuppressionRegister({
   rows,
   brokers,
   currentBrokerId,
+  canRemove = true,
 }: {
   rows: RegisterRow[];
   brokers: Array<{ id: string; name: string }>;
   currentBrokerId: string;
+  /** Taking someone off the register is admin-only. */
+  canRemove?: boolean;
 }) {
   const router = useRouter();
   const [email, setEmail] = React.useState("");
@@ -248,13 +251,15 @@ export function SuppressionRegister({
                       })}
                     </td>
                     <td className="whitespace-nowrap px-3.5 py-2.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setConfirming(r)}
-                        className="text-[11.5px] font-semibold text-ink-mute underline decoration-hairline underline-offset-2 hover:text-ink"
-                      >
-                        Remove
-                      </button>
+                      {canRemove && (
+                        <button
+                          type="button"
+                          onClick={() => setConfirming(r)}
+                          className="text-[11.5px] font-semibold text-ink-mute underline decoration-hairline underline-offset-2 hover:text-ink"
+                        >
+                          Remove
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );

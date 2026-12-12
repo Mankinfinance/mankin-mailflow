@@ -1,6 +1,7 @@
 import "server-only";
 import type { TeamMemberId } from "@/lib/team";
 import { listTeamPermissions } from "@/lib/team-permissions";
+import { listMailflowMembers } from "@/lib/mailflow-members";
 
 /**
  * Role checks for LoanFlow.
@@ -106,4 +107,24 @@ export async function isUserDisabled(brokerId: string): Promise<boolean> {
   const overrides = await listTeamPermissions();
   const row = overrides.find((r) => r.teamId === brokerId);
   return row?.disabled ?? false;
+}
+
+/**
+ * What someone can do in Mailflow. "admin": everything (every LoanFlow
+ * admin). "member": given Mailflow on its own in Settings — campaigns,
+ * sequences, subscribers, forms, pages, templates, surveys and files,
+ * sending only as themselves; not Settings, webhooks, exports or who has
+ * access. null: no access.
+ */
+export type MailflowRole = "admin" | "member" | null;
+
+export async function mailflowRole(brokerId: string): Promise<MailflowRole> {
+  if (await canAccessAdmin(brokerId)) return "admin";
+  if (await isUserDisabled(brokerId)) return null;
+  const members = await listMailflowMembers();
+  return members.includes(brokerId) ? "member" : null;
+}
+
+export async function canUseMailflow(brokerId: string): Promise<boolean> {
+  return (await mailflowRole(brokerId)) !== null;
 }
