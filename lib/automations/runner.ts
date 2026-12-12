@@ -1,5 +1,6 @@
 import "server-only";
 import { repos } from "@/lib/db/repos";
+import { clientScopeFor } from "@/lib/auth/mailflow-access";
 import { auditLog } from "@/lib/audit";
 import { teamMember } from "@/lib/team";
 import { getSalestrekkerClient } from "@/lib/clients/salestrekker";
@@ -248,7 +249,7 @@ async function enrol(
   /* Merge fields come from the campaign audience resolver, so an
      automation email and a campaign email merge identically — one
      definition of what {{lender}} means, not two. */
-  const hits = evaluateTrigger({
+  const triggered = evaluateTrigger({
     trigger: flow.data.trigger,
     settlements,
     deals,
@@ -293,6 +294,12 @@ async function enrol(
         today: now,
       }).members[0]?.fields ?? {},
   });
+
+  /* A sequence sending as someone other than an admin only reaches
+     that person's own clients (see clientScopeFor). An enquiry with no
+     deal yet has no broker, so it waits until it has one. */
+  const scope = await clientScopeFor(automation.fromBrokerId);
+  const hits = scope ? triggered.filter((h) => h.brokerId === scope) : triggered;
 
   let enrolled = 0;
   /* Worked out once per pass, and only when somebody is actually being

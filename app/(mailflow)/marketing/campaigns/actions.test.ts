@@ -4,10 +4,13 @@ vi.mock("@/lib/auth/current-broker", () => ({
   currentBroker: async () => ({ id: "na", name: "Nathan Austin" }),
 }));
 let role: "admin" | "member" | null = "admin";
+/* `role` is Nathan's (the signed-in broker); Michael is always an admin
+   and everyone else has no access. */
+const roleOf = (id: string) => (id === "na" ? role : id === "mm" ? "admin" : null);
 vi.mock("@/lib/auth/permissions", () => ({
-  canAccessAdmin: async () => role === "admin",
-  canUseMailflow: async () => role !== null,
-  mailflowRole: async () => role,
+  canAccessAdmin: async (id: string) => roleOf(id) === "admin",
+  canUseMailflow: async (id: string) => roleOf(id) !== null,
+  mailflowRole: async (id: string) => roleOf(id),
 }));
 vi.mock("@/lib/audit", () => ({ auditLog: async () => {} }));
 vi.mock("next/cache", () => ({
@@ -22,6 +25,7 @@ const {
   deleteCampaignAction,
   unsuppressEmailAction,
   createCampaignAction,
+  previewAudienceAction,
 } = await import("./actions");
 const { repos } = await import("@/lib/db/repos");
 
@@ -153,5 +157,38 @@ describe("someone given Mailflow on its own (Nathan, here)", () => {
     role = null;
     expect((await createCampaignAction("Nope")).ok).toBe(false);
     role = "admin";
+  });
+});
+
+describe("whose clients a campaign reaches", () => {
+  const everyone = { sources: ["settlements", "deals"] };
+
+  it("a member reaches only their own clients, whatever broker filter is sent", async () => {
+    role = "admin";
+    const all = await previewAudienceAction(everyone);
+    const nathans = await previewAudienceAction({ ...everyone, brokerIds: ["na"] });
+    role = "member";
+    const asMember = await previewAudienceAction({ ...everyone, brokerIds: ["mm", "rl"] });
+    role = "admin";
+    expect(all.ok && nathans.ok && asMember.ok).toBe(true);
+    if (!all.ok || !nathans.ok || !asMember.ok) return;
+    expect(asMember.preview.count).toBe(nathans.preview.count);
+    expect(all.preview.count).toBeGreaterThan(nathans.preview.count);
+  });
+
+  it("sending as someone who isn't an admin reaches only their clients, even for an admin", async () => {
+    role = "admin";
+    const asMichael = await previewAudienceAction(everyone, null, "mm");
+    const all = await previewAudienceAction(everyone);
+    role = "member";
+    const nathans = await previewAudienceAction({ ...everyone, brokerIds: ["na"] });
+    role = "admin";
+    /* Robert isn't an admin here, so a campaign sent as him is scoped. */
+    const asRobert = await previewAudienceAction(everyone, null, "rl");
+    const roberts = await previewAudienceAction({ ...everyone, brokerIds: ["rl"] });
+    expect(asMichael.ok && all.ok && nathans.ok && asRobert.ok && roberts.ok).toBe(true);
+    if (!asMichael.ok || !all.ok || !asRobert.ok || !roberts.ok) return;
+    expect(asMichael.preview.count).toBe(all.preview.count);
+    expect(asRobert.preview.count).toBe(roberts.preview.count);
   });
 });

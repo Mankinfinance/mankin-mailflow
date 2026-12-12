@@ -54,6 +54,8 @@ export interface MailflowEditorProps {
   /** The topics in Settings, for the "what's it about" choice. */
   topics: Array<{ id: string; label: string }>;
   brokers: Array<{ id: string; name: string; short: string; initials: string }>;
+  /** Senders who reach only their own clients (everyone but admins). */
+  scopedSenders?: string[];
   lenderCodes: string[];
   stages: Array<{ id: string; label: string }>;
   allTags: Array<{ tag: string; count: number }>;
@@ -76,6 +78,7 @@ export interface MailflowEditorProps {
 export function MailflowEditor({
   campaign,
   brokers,
+  scopedSenders = [],
   lenderCodes,
   stages,
   allTags,
@@ -101,6 +104,10 @@ export function MailflowEditor({
 
   const audience = draft.audience;
   const topicId = draft.topicId;
+  const fromBrokerId = draft.fromBrokerId;
+  const ownClientsOf = scopedSenders.includes(fromBrokerId)
+    ? brokers.find((b) => b.id === fromBrokerId)?.name
+    : undefined;
 
   function patch(next: Partial<typeof draft>) {
     setDraft((d) => ({ ...d, ...next }));
@@ -120,7 +127,7 @@ export function MailflowEditor({
     let cancelled = false;
     const timer = setTimeout(async () => {
       setRecounting(true);
-      const result = await previewAudienceAction(audience, topicId);
+      const result = await previewAudienceAction(audience, topicId, fromBrokerId);
       if (cancelled) return;
       setRecounting(false);
       if (result.ok) setPreview(result.preview);
@@ -129,7 +136,7 @@ export function MailflowEditor({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [audience, topicId]);
+  }, [audience, topicId, fromBrokerId]);
 
   /* Deliverability check. Warns, never blocks — a false positive that
      stops a legitimate send costs more than a marginal subject line,
@@ -215,6 +222,7 @@ export function MailflowEditor({
             allTags={allTags}
             segments={segments}
             onReplace={(filter) => patch({ audience: filter })}
+            ownClientsOf={ownClientsOf}
             onSaveSegment={() => {
               const name = window.prompt(
                 "Save this audience as a segment. What should it be called?",

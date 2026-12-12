@@ -134,6 +134,13 @@ export default async function MarketingCampaignPage({
             .map((f) => ({ id: f.id, name: f.name, alt: f.altText }))}
           appUrl={portalBaseUrl()}
           brokers={senders}
+          scopedSenders={(
+            await Promise.all(
+              senders.map(async (m): Promise<string | null> =>
+                (await mailflowRole(m.id)) === "admin" ? null : m.id,
+              ),
+            )
+          ).filter((x): x is string => x !== null)}
           lenderCodes={lenderCodes}
           stages={STAGES.map((s) => ({ id: s.id, label: s.shortLabel }))}
           allTags={allTags}

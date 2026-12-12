@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("@/lib/auth/current-broker", () => ({
   currentBroker: async () => ({ id: "mm", name: "Michael Mankin" }),
 }));
-let role: "admin" | "member" | null = "admin";
+const role: "admin" | "member" | null = "admin";
 vi.mock("@/lib/auth/permissions", () => ({
   canAccessAdmin: async () => role === "admin",
   canUseMailflow: async () => role !== null,

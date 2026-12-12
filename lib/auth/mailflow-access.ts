@@ -39,3 +39,14 @@ export function mayActAs(
 ): boolean {
   return auth.isAdmin || fromBrokerId === auth.brokerId;
 }
+
+/**
+ * Whose clients something sending as `fromBrokerId` may reach: that
+ * person's own, unless they're an admin (then null: the whole book).
+ * Applied when a campaign resolves its recipients and when a sequence
+ * enrols people, so someone given Mailflow on its own only ever emails
+ * the clients they look after.
+ */
+export async function clientScopeFor(fromBrokerId: string): Promise<string | null> {
+  return (await mailflowRole(fromBrokerId)) === "admin" ? null : fromBrokerId;
+}

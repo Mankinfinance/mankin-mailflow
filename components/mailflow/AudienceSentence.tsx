@@ -37,6 +37,9 @@ export interface AudienceSentenceProps {
   /** Replace the whole filter — used when a segment is applied. */
   onReplace: (filter: AudienceFilter) => void;
   onSaveSegment: () => void;
+  /** Set when the sender may only reach their own clients: their name.
+   *  The broker choice is replaced by a note; the server applies it. */
+  ownClientsOf?: string;
 }
 
 const LOAN_STATUS_LABELS: Record<string, string> = {
@@ -56,6 +59,7 @@ export function AudienceSentence({
   segments,
   onReplace,
   onSaveSegment,
+  ownClientsOf,
 }: AudienceSentenceProps) {
   const backBookOn = value.sources.includes("settlements");
   const pipelineOn = value.sources.includes("deals");
@@ -238,6 +242,12 @@ export function AudienceSentence({
 
       {/* ── Global clauses ── */}
       <Clause lead="Owned by">
+        {ownClientsOf ? (
+          <p className="text-[12px] leading-relaxed text-ink-soft">
+            <span className="font-semibold text-ink">{ownClientsOf}</span> only. A campaign
+            sent as {ownClientsOf} reaches only their own clients.
+          </p>
+        ) : (
         <ChipRow>
           <ValueChip
             selected={value.brokerIds.length === 0}
@@ -256,6 +266,7 @@ export function AudienceSentence({
             </ValueChip>
           ))}
         </ChipRow>
+        )}
       </Clause>
 
       {allTags.length > 0 && (

@@ -1,3 +1,4 @@
+import { mailflowRole } from "@/lib/auth/permissions";
 import { MailflowNav } from "@/components/mailflow/MailflowNav";
 import { ExportCsvLink } from "@/components/mailflow/ExportCsvLink";
 import { MailflowTopBar } from "@/components/mailflow/MailflowTopBar";
@@ -39,6 +40,8 @@ export const metadata = { title: "Subscribers · Mailflow" };
  */
 export default async function SubscribersPage() {
   const broker = await currentBroker();
+  /* Someone given Mailflow on its own adds contacts as their own. */
+  const isAdmin = (await mailflowRole(broker.id)) === "admin";
 
   const [settlements, deals, suppressions, campaigns, tagRows, tagCounts, contacts] =
     await Promise.all([
@@ -140,7 +143,9 @@ export default async function SubscribersPage() {
               <div className="flex items-center gap-2">
                 <ExportCsvLink href="/api/export/subscribers" />
                 <AddContacts
-                  brokers={TEAM.filter((m) => m.email).map((m) => ({ id: m.id, name: m.name }))}
+                  brokers={TEAM.filter(
+                    (m) => m.email && (isAdmin || m.id === broker.id),
+                  ).map((m) => ({ id: m.id, name: m.name }))}
                   defaultBrokerId={TEAM.some((m) => m.id === broker.id) ? broker.id : "mm"}
                   dateFields={settings.dateFields}
                 />

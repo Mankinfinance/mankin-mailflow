@@ -2,6 +2,15 @@ import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 
 const sendMock = vi.fn();
 
+/* Outside a request there's no Next data cache; the permission reads
+   (whose clients a sequence may reach) just call through. */
+vi.mock("next/cache", () => ({
+  unstable_cache: (fn: (...a: unknown[]) => unknown) => fn,
+  revalidatePath: () => {},
+  revalidateTag: () => {},
+  updateTag: () => {},
+}));
+
 vi.mock("@/lib/clients/outlook-mime", async () => {
   const actual = await vi.importActual<typeof import("@/lib/clients/outlook-mime")>(
     "@/lib/clients/outlook-mime",
@@ -73,6 +82,21 @@ beforeEach(async () => {
 });
 
 describe("tickAutomations", () => {
+  it("a sequence sending as someone who isn't an admin only enrols their own clients", async () => {
+    /* Sarah's loan is Michael's; Nathan (given Mailflow on its own)
+       runs the same anniversary sequence. */
+    await repos().automation.create({
+      name: "Nathan's annual review",
+      status: "live",
+      flow: AUTOMATION_TEMPLATES[0].flow,
+      fromBrokerId: "na",
+      createdBy: "na",
+    });
+    const result = await tickAutomations(NOW);
+    expect(result.enrolled).toBe(0);
+    expect(sendMock).not.toHaveBeenCalled();
+  });
+
   it("enrols an eligible loan and sends the first email", async () => {
     const automation = await liveAnnualReview();
 

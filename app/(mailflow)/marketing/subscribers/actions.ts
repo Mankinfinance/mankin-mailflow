@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { currentBroker } from "@/lib/auth/current-broker";
-import { canUseMailflow } from "@/lib/auth/permissions";
+import { canUseMailflow, mailflowRole } from "@/lib/auth/permissions";
 import { repos } from "@/lib/db/repos";
 import { auditLog } from "@/lib/audit";
 import { buildHistoryEvents } from "@/lib/campaigns/subscribers";
@@ -166,8 +166,14 @@ export async function addContactsAction(input: {
   origin: "manual" | "import";
 }): Promise<AddContactsResult | { ok: false; error: string }> {
   const broker = await currentBroker();
-  if (!(await canUseMailflow(broker.id))) {
-    return { ok: false, error: "Admin access required to add contacts." };
+  const role = await mailflowRole(broker.id);
+  if (!role) {
+    return { ok: false, error: "You don't have access to Mailflow." };
+  }
+  /* Someone given Mailflow on its own adds contacts as theirs: they can
+     only email their own clients, so they can only add their own. */
+  if (role !== "admin" && input.brokerId !== broker.id) {
+    return { ok: false, error: "Add these as your own contacts." };
   }
   if (!Array.isArray(input.rows) || input.rows.length === 0) {
     return { ok: false, error: "There's nobody to add." };

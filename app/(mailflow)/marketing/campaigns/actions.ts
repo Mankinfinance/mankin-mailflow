@@ -2,7 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { repos } from "@/lib/db/repos";
-import { OWN_NAME_ONLY, mayActAs, requireMailflow, requireMailflowAdmin } from "@/lib/auth/mailflow-access";
+import {
+  OWN_NAME_ONLY,
+  clientScopeFor,
+  mayActAs,
+  requireMailflow,
+  requireMailflowAdmin,
+} from "@/lib/auth/mailflow-access";
 import { blockedForCampaign } from "@/lib/campaigns/preferences";
 import { auditLog } from "@/lib/audit";
 import { currentSettings } from "@/lib/mailflow/current-settings";
@@ -280,6 +286,8 @@ export interface AudiencePreview {
 export async function previewAudienceAction(
   filter: unknown,
   topicId?: string | null,
+  /** Who the campaign sends as: their clients only, unless an admin. */
+  fromBrokerId?: string,
 ): Promise<Result<{ preview: AudiencePreview }>> {
   const auth = await requireMailflow();
   if (!auth.ok) return auth;
@@ -289,7 +297,8 @@ export async function previewAudienceAction(
     return { ok: false, error: "That audience filter isn't valid." };
   }
 
-  const resolved = await resolveFor(parsed.data);
+  const sender = auth.isAdmin && fromBrokerId ? fromBrokerId : auth.brokerId;
+  const resolved = await resolveFor(parsed.data, await clientScopeFor(sender));
   const { suppressed, optedOut } = await blockedForCampaign(
     resolved.members.map((m) => m.email),
     typeof topicId === "string" && topicId ? topicId : null,
@@ -345,7 +354,14 @@ function sampleContext(m: {
   return parts.join(" · ");
 }
 
-async function resolveFor(filter: AudienceFilter) {
+/**
+ * The recipients a filter reaches. `scopeTo` is a broker id when the
+ * sender may only reach their own clients (see clientScopeFor): it
+ * replaces whatever broker filter was chosen, so it can't be widened
+ * from the browser.
+ */
+async function resolveFor(chosen: AudienceFilter, scopeTo: string | null) {
+  const filter: AudienceFilter = scopeTo ? { ...chosen, brokerIds: [scopeTo] } : chosen;
   const needsTags =
     filter.includeTags.length > 0 || filter.excludeTags.length > 0;
   const [settlements, deals, tagRows, contacts] = await Promise.all([
@@ -411,7 +427,7 @@ export async function sendTestAction(
   }
 
   const filter = AudienceFilterSchema.parse(campaign.audience);
-  const resolved = await resolveFor(filter);
+  const resolved = await resolveFor(filter, await clientScopeFor(campaign.fromBrokerId));
   const standIn: AudienceMember | undefined = resolved.members[0];
 
   const to = teamMember(auth.brokerId).email;
@@ -511,7 +527,7 @@ export async function startCampaignAction(
   }
 
   const filter = AudienceFilterSchema.parse(campaign.audience);
-  const resolved = await resolveFor(filter);
+  const resolved = await resolveFor(filter, await clientScopeFor(campaign.fromBrokerId));
   const { suppressed, optedOut } = await blockedForCampaign(
     resolved.members.map((m) => m.email),
     campaign.topicId,
@@ -813,7 +829,7 @@ export async function segmentReachAction(
     return { ok: false, error: "That segment could not be read." };
   }
 
-  const resolved = await resolveFor(parsed.data);
+  const resolved = await resolveFor(parsed.data, auth.isAdmin ? null : auth.brokerId);
   return { ok: true, count: resolved.members.length };
 }
 
@@ -849,7 +865,8 @@ export async function followUpNonOpenersAction(
     nonOpenersOf: original.id,
   };
 
-  const resolved = await resolveFor(filter);
+  const sender = auth.isAdmin ? original.fromBrokerId : auth.brokerId;
+  const resolved = await resolveFor(filter, await clientScopeFor(sender));
   if (resolved.members.length === 0) {
     return {
       ok: false,
@@ -863,7 +880,7 @@ export async function followUpNonOpenersAction(
     body: original.body,
     status: "draft",
     audience: filter,
-    fromBrokerId: auth.isAdmin ? original.fromBrokerId : auth.brokerId,
+    fromBrokerId: sender,
     createdBy: auth.brokerId,
   });
 
