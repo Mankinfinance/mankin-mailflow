@@ -10,13 +10,25 @@ import { BlockEditor, type BlockEditorHandle, type LibraryImage } from "./BlockE
 import { checkContent } from "@/lib/campaigns/spam-check";
 import { previewEmail } from "@/lib/campaigns/preview";
 import type { SignatureSettings } from "@/lib/mailflow/settings";
-import { updateAutomationStepAction } from "@/app/(mailflow)/marketing/automations/actions";
-import { AutomationCanvas, CanvasSelection, type AutomationCanvasProps } from "./AutomationCanvas";
+import {
+  insertAutomationStepAction,
+  removeAutomationStepAction,
+  updateAutomationStepAction,
+} from "@/app/(mailflow)/marketing/automations/actions";
+import type { AutomationFlow } from "@/lib/automations/types";
+import { removalTakes, type NewStep, type Slot } from "@/lib/automations/shape";
+import {
+  AutomationCanvas,
+  CanvasSelection,
+  CanvasShape,
+  type AutomationCanvasProps,
+} from "./AutomationCanvas";
 
 /**
  * The sequence canvas with a panel for changing one step. Click a card
- * and its words or timing open beside it; the shape of the sequence is
- * not editable here, on purpose (see lib/automations/edit.ts).
+ * and its words or timing open beside it. While the sequence is a draft
+ * or paused, a + between steps adds one and the panel can remove one;
+ * while it's on, only words and timing change (see lib/automations/shape.ts).
  */
 export function AutomationEditor({
   automationId,
@@ -40,18 +52,46 @@ export function AutomationEditor({
   images?: LibraryImage[];
   appUrl?: string;
 }) {
+  const router = useRouter();
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const [adding, startAdding] = React.useTransition();
+  const [addError, setAddError] = React.useState<string | null>(null);
   const node = canvas.flow.nodes.find((n) => n.id === selectedId) ?? null;
+
+  const onAdd = React.useCallback(
+    (slot: Slot, step: NewStep) => {
+      setAddError(null);
+      startAdding(async () => {
+        const r = await insertAutomationStepAction(automationId, slot, step);
+        if (r.ok) {
+          setSelectedId(r.nodeId);
+          router.refresh();
+        } else {
+          setAddError(r.error);
+        }
+      });
+    },
+    [automationId, router],
+  );
 
   return (
     <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
       <div className="min-w-0 flex-1">
-        <CanvasSelection.Provider value={{ selectedId, onSelect: setSelectedId }}>
-          <AutomationCanvas {...canvas} />
-        </CanvasSelection.Provider>
+        {addError && (
+          <p role="alert" className="mb-2 rounded-md bg-danger-soft px-3 py-2 text-[11.5px] text-danger">
+            {addError}
+          </p>
+        )}
+        <CanvasShape.Provider value={{ editable: !live, busy: adding, onAdd }}>
+          <CanvasSelection.Provider value={{ selectedId, onSelect: setSelectedId }}>
+            <AutomationCanvas {...canvas} />
+          </CanvasSelection.Provider>
+        </CanvasShape.Provider>
         {!node && (
           <p className="mt-2 text-center text-[11.5px] text-ink-mute">
-            Click a step to change its email or timing.
+            {live
+              ? "Click a step to change its email or timing. To add or remove steps, pause the sequence first."
+              : "Click a step to change it, or + to add a step there."}
           </p>
         )}
       </div>
@@ -60,6 +100,7 @@ export function AutomationEditor({
           key={node.id}
           automationId={automationId}
           node={node}
+          flow={canvas.flow}
           live={live}
           fromBrokerId={fromBrokerId}
           fromName={fromName}
@@ -86,6 +127,7 @@ const KIND_LABEL: Record<AutomationNode["kind"], string> = {
 function StepPanel({
   automationId,
   node,
+  flow,
   live,
   fromBrokerId,
   fromName,
@@ -99,6 +141,7 @@ function StepPanel({
   appUrl: string;
   automationId: string;
   node: AutomationNode;
+  flow: AutomationFlow;
   live: boolean;
   fromBrokerId: string;
   fromName: string;
@@ -358,6 +401,18 @@ function StepPanel({
             />
           </Field>
         )}
+
+        {!live && node.kind !== "exit" && (
+          <RemoveStep
+            automationId={automationId}
+            node={node}
+            flow={flow}
+            onRemoved={() => {
+              onClose();
+              router.refresh();
+            }}
+          />
+        )}
       </div>
 
     </aside>
@@ -433,6 +488,106 @@ function Preview({
       <p className="border-t border-hairline bg-paper px-3 py-1.5 text-[10.5px] text-ink-mute">
         Example client Sarah Chen at Westpac.
       </p>
+    </div>
+  );
+}
+
+/**
+ * Take this step out. A condition or split asks which path to keep, and
+ * says how many steps the other path takes with it. Two clicks, so a
+ * stray one doesn't remove anything.
+ */
+function RemoveStep({
+  automationId,
+  node,
+  flow,
+  onRemoved,
+}: {
+  automationId: string;
+  node: AutomationNode;
+  flow: AutomationFlow;
+  onRemoved: () => void;
+}) {
+  const [confirming, setConfirming] = React.useState<"yes" | "no" | "one" | null>(null);
+  const [pending, startTransition] = React.useTransition();
+  const [error, setError] = React.useState<string | null>(null);
+  const fork = node.kind === "condition" || node.kind === "split";
+
+  function remove(keep?: "yes" | "no") {
+    const which = keep ?? "one";
+    if (confirming !== which) {
+      setConfirming(which);
+      setError(null);
+      return;
+    }
+    startTransition(async () => {
+      const r = await removeAutomationStepAction(automationId, node.id, keep);
+      if (r.ok) onRemoved();
+      else {
+        setError(r.error);
+        setConfirming(null);
+      }
+    });
+  }
+
+  const pathName = (arm: "yes" | "no") =>
+    node.kind === "split" ? (arm === "yes" ? "A" : "B") : arm === "yes" ? "Yes" : "No";
+
+  return (
+    <div className="mt-2 border-t border-hairline pt-3.5">
+      <div className="mb-1.5 text-[11.5px] font-semibold text-ink-soft">Remove this step</div>
+      {fork ? (
+        <>
+          <p className="mb-2 text-[11.5px] leading-relaxed text-ink-mute">
+            Everyone will carry on down the path you keep. The other path is removed with it.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {(["yes", "no"] as const).map((arm) => {
+              const other = arm === "yes" ? "no" : "yes";
+              const takes = removalTakes(flow, node.id, arm);
+              return (
+                <button
+                  key={arm}
+                  type="button"
+                  disabled={pending}
+                  onClick={() => remove(arm)}
+                  className={
+                    "mf-quiet rounded-md border px-3 py-1.5 text-[12px] font-semibold transition-colors disabled:opacity-60 " +
+                    (confirming === arm
+                      ? "border-danger bg-danger text-white"
+                      : "border-hairline text-danger hover:bg-danger-soft")
+                  }
+                >
+                  {confirming === arm
+                    ? pending
+                      ? "Removing…"
+                      : "Click again to remove"
+                    : `Keep the ${pathName(arm)} path${takes > 0 ? ` (removes ${takes} step${takes === 1 ? "" : "s"} on ${pathName(other)})` : ""}`}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      ) : (
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => remove()}
+          className={
+            "mf-quiet rounded-md border px-3 py-1.5 text-[12px] font-semibold transition-colors disabled:opacity-60 " +
+            (confirming === "one"
+              ? "border-danger bg-danger text-white"
+              : "border-hairline text-danger hover:bg-danger-soft")
+          }
+        >
+          {confirming === "one" ? (pending ? "Removing…" : "Click again to remove") : "Remove step"}
+        </button>
+      )}
+      {error && (
+        <p role="alert" className="mt-2 text-[11.5px] text-danger">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

@@ -492,6 +492,8 @@ export interface AutomationRepo {
   ): Promise<AutomationRunRow[]>;
   /** Addresses already enrolled, so nobody enters twice. */
   enrolledEmails(automationId: string): Promise<Set<string>>;
+  /** People still partway through, by the step they are sitting on. */
+  activeRunsByNode(automationId: string): Promise<Record<string, number>>;
 
   /* ---- sends ---- */
   recordSend(row: NewAutomationSend): Promise<AutomationSendRow>;
@@ -2450,6 +2452,28 @@ function realRepos(): RepoBundle {
           return new Set<string>();
         }
       },
+      async activeRunsByNode(automationId) {
+        const db = getDb();
+        try {
+          const rows = await db
+            .select({
+              nodeId: automationRuns.currentNodeId,
+              n: sql<number>`count(*)::int`,
+            })
+            .from(automationRuns)
+            .where(
+              and(
+                eq(automationRuns.automationId, automationId),
+                inArray(automationRuns.status, ["waiting", "running"]),
+              ),
+            )
+            .groupBy(automationRuns.currentNodeId);
+          return Object.fromEntries(rows.map((r) => [r.nodeId, Number(r.n)]));
+        } catch (err) {
+          if (!isMissingRelation(err)) throw err;
+          return {};
+        }
+      },
       async recordSend(row) {
         const db = getDb();
         const doInsert = () =>
@@ -4403,6 +4427,15 @@ function mockRepos(): RepoBundle {
             .filter((r) => r.automationId === automationId)
             .map((r) => r.email),
         );
+      },
+      async activeRunsByNode(automationId) {
+        const out: Record<string, number> = {};
+        for (const r of mockRunStore.values()) {
+          if (r.automationId !== automationId) continue;
+          if (r.status !== "waiting" && r.status !== "running") continue;
+          out[r.currentNodeId] = (out[r.currentNodeId] ?? 0) + 1;
+        }
+        return out;
       },
       async recordSend(row) {
         const id = `send-${mockAutomationSendStore.size + 1}`;

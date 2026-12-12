@@ -3,10 +3,10 @@ import { unknownMergeFields } from "@/lib/campaigns/merge";
 import type { AutomationFlow, AutomationNode } from "./types";
 
 /**
- * Editing one step of a sequence: its words and its timing, never its
- * shape. Adding, removing or rewiring steps would strand whoever is
- * partway through; changing what a step says or how long it waits does
- * not, so those are what a broker can change, live or not.
+ * Editing one step of a sequence: its words and its timing, not its
+ * shape. Changing what a step says or how long it waits strands nobody,
+ * so it's allowed live or not. Adding and removing steps is in shape.ts,
+ * and only while the sequence is a draft or paused.
  *
  * Pure, so every rule is tested without a database.
  */

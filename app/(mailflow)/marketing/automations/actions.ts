@@ -16,6 +16,9 @@ import { STAGES } from "@/lib/clients/salestrekker/types";
 import { currentSettings } from "@/lib/mailflow/current-settings";
 import { validateFlow } from "@/lib/automations/engine";
 import { applyStepEdit, type StepPatch } from "@/lib/automations/edit";
+import { insertStep, removeStep } from "@/lib/automations/shape";
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
 
 /**
  * Server actions for the automations surface. Admin-gated like the rest
@@ -341,6 +344,117 @@ export async function setDateTriggerAction(
     actor: { type: "broker", id: auth.brokerId },
     action: "automation.set-trigger",
     meta: { automationId: id, kind: "date", ...input },
+  });
+  revalidatePath(`/marketing/automations/${id}`);
+  return { ok: true };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Changing the shape: adding and removing steps                              */
+/* -------------------------------------------------------------------------- */
+
+const SlotSchema = z.object({
+  afterId: z.string().max(80).nullable(),
+  branch: z.enum(["yes", "no"]).optional(),
+});
+
+const NewStepSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("send") }),
+  z.object({ kind: z.literal("delay"), days: z.number().int() }),
+  z.object({
+    kind: z.literal("condition"),
+    check: z.enum(["opened", "clicked"]),
+    withinDays: z.number().int(),
+    endWhen: z.enum(["yes", "no"]),
+  }),
+]);
+
+const PAUSE_FIRST =
+  "Pause the sequence to add or remove steps. Everyone partway through waits where they are until you turn it back on.";
+
+/** The sequence, if its shape may change now. */
+async function shapeEditable(id: string) {
+  const automation = await repos().automation.get(id);
+  if (!automation) return { ok: false as const, error: "Sequence not found." };
+  if (automation.status === "live") return { ok: false as const, error: PAUSE_FIRST };
+  const parsed = AutomationFlowSchema.safeParse(automation.flow);
+  if (!parsed.success) return { ok: false as const, error: "This sequence could not be read." };
+  return { ok: true as const, automation, flow: parsed.data };
+}
+
+/**
+ * Add an email, a wait or an opened/clicked check. Draft or paused
+ * only: paused holds everyone still, so a new step is simply there when
+ * they reach it. A new email has no subject, so the sequence can't be
+ * turned on until it's written.
+ */
+export async function insertAutomationStepAction(
+  id: string,
+  slot: unknown,
+  step: unknown,
+): Promise<Result<{ nodeId: string }>> {
+  const auth = await requireAdmin();
+  if (!auth.ok) return auth;
+  const slotParsed = SlotSchema.safeParse(slot);
+  const stepParsed = NewStepSchema.safeParse(step);
+  if (!slotParsed.success || !stepParsed.success) {
+    return { ok: false, error: "That step couldn't be added." };
+  }
+
+  const current = await shapeEditable(id);
+  if (!current.ok) return current;
+
+  const nodeId = `step-${randomUUID().slice(0, 8)}`;
+  const inserted = insertStep(current.flow, slotParsed.data, stepParsed.data, nodeId);
+  if (!inserted.ok) return inserted;
+  const checked = AutomationFlowSchema.safeParse(inserted.flow);
+  if (!checked.success) return { ok: false, error: "That change would break the sequence." };
+
+  await repos().automation.update(id, { flow: checked.data });
+  await auditLog({
+    actor: { type: "broker", id: auth.brokerId },
+    action: "automation.add-step",
+    meta: { automationId: id, nodeId, kind: stepParsed.data.kind, after: slotParsed.data.afterId },
+  });
+  revalidatePath(`/marketing/automations/${id}`);
+  return { ok: true, nodeId };
+}
+
+/**
+ * Take a step out and join the steps either side. For a condition or
+ * split, `keep` says which path carries on; the other path goes with
+ * it. Refused while anyone is sitting on a step it would remove.
+ */
+export async function removeAutomationStepAction(
+  id: string,
+  nodeId: string,
+  keep?: "yes" | "no",
+): Promise<Result> {
+  const auth = await requireAdmin();
+  if (!auth.ok) return auth;
+  if (keep !== undefined && keep !== "yes" && keep !== "no") {
+    return { ok: false, error: "Choose which path to keep." };
+  }
+
+  const current = await shapeEditable(id);
+  if (!current.ok) return current;
+
+  const activeAt = await repos().automation.activeRunsByNode(id);
+  const removed = removeStep(current.flow, nodeId, activeAt, keep);
+  if (!removed.ok) return removed;
+  const checked = AutomationFlowSchema.safeParse(removed.flow);
+  if (!checked.success) return { ok: false, error: "That change would break the sequence." };
+
+  await repos().automation.update(id, { flow: checked.data });
+  await auditLog({
+    actor: { type: "broker", id: auth.brokerId },
+    action: "automation.remove-step",
+    meta: {
+      automationId: id,
+      nodeId,
+      keep: keep ?? null,
+      removed: current.flow.nodes.length - checked.data.nodes.length,
+    },
   });
   revalidatePath(`/marketing/automations/${id}`);
   return { ok: true };
