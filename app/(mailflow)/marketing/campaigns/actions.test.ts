@@ -1,7 +1,9 @@
 import { describe, it, expect, vi } from "vitest";
 
+/* Signed in as Nathan unless a test switches to Michael (`me`). */
+let me = "na";
 vi.mock("@/lib/auth/current-broker", () => ({
-  currentBroker: async () => ({ id: "na", name: "Nathan Austin" }),
+  currentBroker: async () => ({ id: me, name: me === "mm" ? "Michael Mankin" : "Nathan Austin" }),
 }));
 let role: "admin" | "member" | null = "admin";
 /* `role` is Nathan's (the signed-in broker); Michael is always an admin
@@ -13,6 +15,16 @@ vi.mock("@/lib/auth/permissions", () => ({
   mailflowRole: async (id: string) => roleOf(id),
 }));
 vi.mock("@/lib/audit", () => ({ auditLog: async () => {} }));
+const notices: Array<{ to: string; approved?: boolean; note?: string }> = [];
+vi.mock("@/lib/mailflow/approval", () => ({
+  notifyApprovers: async () => {
+    notices.push({ to: "admins" });
+  },
+  notifyRequester: async (a: { approved: boolean; note?: string }) => {
+    notices.push({ to: "requester", approved: a.approved, note: a.note });
+  },
+}));
+process.env.MOCK_OUTLOOK_SEND = "true";
 vi.mock("next/cache", () => ({
   revalidatePath: () => {},
   revalidateTag: () => {},
@@ -26,6 +38,10 @@ const {
   unsuppressEmailAction,
   createCampaignAction,
   previewAudienceAction,
+  startCampaignAction,
+  approveCampaignAction,
+  returnCampaignAction,
+  withdrawCampaignApprovalAction,
 } = await import("./actions");
 const { repos } = await import("@/lib/db/repos");
 
@@ -190,5 +206,103 @@ describe("whose clients a campaign reaches", () => {
     if (!asMichael.ok || !all.ok || !asRobert.ok || !roberts.ok) return;
     expect(asMichael.preview.count).toBe(all.preview.count);
     expect(asRobert.preview.count).toBe(roberts.preview.count);
+  });
+});
+
+describe("approval, when someone given Mailflow on its own presses Send", () => {
+  async function nathansDraft() {
+    return repos().campaign.create({
+      name: "Spring check-in",
+      subject: "{{first_name}}, a quick check-in",
+      body: "Hi {{first_name}},\n\nWorth a look.",
+      status: "draft",
+      audience: { sources: ["settlements", "deals"] },
+      fromBrokerId: "na",
+      createdBy: "na",
+    });
+  }
+  const save = (id: string) =>
+    saveCampaignAction({
+      id,
+      name: "Spring check-in",
+      subject: "Changed",
+      preheader: "",
+      subjectB: "",
+      abTestPercent: 0,
+      body: "Changed body",
+      fromBrokerId: "na",
+      audience: { sources: ["deals"] },
+      trackOpens: true,
+      trackClicks: true,
+    });
+
+  it("asks an admin instead of sending, and nothing goes", async () => {
+    notices.length = 0;
+    role = "member";
+    const draft = await nathansDraft();
+    const r = await startCampaignAction({ id: draft.id, scheduledFor: null });
+    expect(r.ok && r.pendingApproval).toBe(true);
+    const after = (await repos().campaign.get(draft.id))!;
+    expect(after.status).toBe("draft");
+    expect(after.approvalStatus).toBe("pending");
+    expect(after.approvalRequestedBy).toBe("na");
+    expect((await repos().campaign.stats(draft.id)).total).toBe(0);
+    expect(notices).toEqual([{ to: "admins" }]);
+
+    // Locked while waiting; withdrawing unlocks it.
+    expect((await save(draft.id)).ok).toBe(false);
+    expect((await startCampaignAction({ id: draft.id, scheduledFor: null })).ok).toBe(false);
+    expect((await withdrawCampaignApprovalAction(draft.id)).ok).toBe(true);
+    expect((await save(draft.id)).ok).toBe(true);
+    role = "admin";
+  });
+
+  it("only an admin can approve or send back", async () => {
+    role = "member";
+    const draft = await nathansDraft();
+    await startCampaignAction({ id: draft.id, scheduledFor: null });
+    expect((await approveCampaignAction(draft.id)).ok).toBe(false);
+    expect((await returnCampaignAction(draft.id, "No")).ok).toBe(false);
+    role = "admin";
+  });
+
+  it("sent back with a note, then asked again and approved: it sends to the sender's clients", async () => {
+    notices.length = 0;
+    role = "member";
+    const draft = await nathansDraft();
+    await startCampaignAction({ id: draft.id, scheduledFor: null });
+
+    me = "mm"; // Michael reviews; Nathan stays a member
+    expect((await returnCampaignAction(draft.id, "")).ok).toBe(false);
+    expect((await returnCampaignAction(draft.id, "Mention the offset account.")).ok).toBe(true);
+    let row = (await repos().campaign.get(draft.id))!;
+    expect(row.approvalStatus).toBe("returned");
+    expect(row.approvalNote).toBe("Mention the offset account.");
+    expect((await approveCampaignAction(draft.id)).ok).toBe(false);
+
+    me = "na";
+    expect((await startCampaignAction({ id: draft.id, scheduledFor: null })).ok).toBe(true);
+
+    me = "mm";
+    const approved = await approveCampaignAction(draft.id);
+    expect(approved.ok).toBe(true);
+    row = (await repos().campaign.get(draft.id))!;
+    expect(row.approvalStatus).toBeNull();
+    expect(row.approvedBy).toBe("mm");
+    expect(["sending", "sent"]).toContain(row.status);
+
+    const nathans = await previewAudienceAction({ sources: ["settlements", "deals"], brokerIds: ["na"] });
+    const everyone = await previewAudienceAction({ sources: ["settlements", "deals"] });
+    expect(approved.ok && nathans.ok && everyone.ok).toBe(true);
+    if (approved.ok && nathans.ok && everyone.ok) {
+      expect(approved.recipients).toBe(nathans.preview.count);
+      expect(approved.recipients).toBeLessThan(everyone.preview.count);
+    }
+    expect(notices.filter((n) => n.to === "requester")).toEqual([
+      { to: "requester", approved: false, note: "Mention the offset account." },
+      { to: "requester", approved: true, note: undefined },
+    ]);
+    me = "na";
+    role = "admin";
   });
 });

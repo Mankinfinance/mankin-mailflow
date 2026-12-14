@@ -1,3 +1,4 @@
+import { ApprovalTag } from "@/components/mailflow/ApprovalBar";
 import Link from "next/link";
 import { LayoutTemplate, Mail } from "lucide-react";
 import { MailflowNav } from "@/components/mailflow/MailflowNav";
@@ -124,6 +125,7 @@ export default async function MarketingCampaignsPage() {
                         </td>
                         <td className="px-3.5 py-2.5">
                           <StatusPill status={c.status} />
+                          <ApprovalTag status={c.approvalStatus} />
                         </td>
                         <Td>{started ? `${s?.sent ?? 0}/${s?.total ?? 0}` : "—"}</Td>
                         <Td>{started ? (s?.opened ?? 0) : "—"}</Td>

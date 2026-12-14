@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { repos } from "@/lib/db/repos";
+import { notifyApprovers, notifyRequester } from "@/lib/mailflow/approval";
 import {
   OWN_NAME_ONLY,
   clientScopeFor,
@@ -112,6 +113,14 @@ export async function saveCampaignAction(
      someone else's campaign, or switch theirs to another sender. */
   if (!mayActAs(auth, campaign.fromBrokerId) || !mayActAs(auth, input.fromBrokerId)) {
     return { ok: false, error: OWN_NAME_ONLY };
+  }
+  if (!auth.isAdmin && campaign.approvalStatus === "pending") {
+    return { ok: false, error: "This is waiting for approval. Withdraw the request to make changes." };
+  }
+  /* Once it has started sending, only an admin changes it: otherwise an
+     approved campaign could be paused, rewritten and resumed. */
+  if (!auth.isAdmin && campaign.status !== "draft") {
+    return { ok: false, error: "Ask an admin to change a campaign that has started sending." };
   }
 
   const parsed = AudienceFilterSchema.safeParse(input.audience);
@@ -484,13 +493,91 @@ export interface StartCampaignInput {
  */
 export async function startCampaignAction(
   input: StartCampaignInput,
-): Promise<Result<{ recipients: number; scheduled: boolean }>> {
+): Promise<Result<{ recipients: number; scheduled: boolean; pendingApproval?: boolean }>> {
   const auth = await requireMailflow();
   if (!auth.ok) return auth;
 
   const campaign = await repos().campaign.get(input.id);
   if (!campaign) return { ok: false, error: "Campaign not found." };
   if (!mayActAs(auth, campaign.fromBrokerId)) return { ok: false, error: OWN_NAME_ONLY };
+
+  /* Someone given Mailflow on its own doesn't send: they ask. Every
+     check runs now, so what reaches the admin is ready to go. */
+  if (!auth.isAdmin) {
+    if (campaign.approvalStatus === "pending") {
+      return { ok: false, error: "This is already waiting for approval." };
+    }
+    const checked = await launchCampaign(campaign, input.scheduledFor, auth.brokerId, { dryRun: true });
+    if (!checked.ok) return checked;
+    const scheduledFor = input.scheduledFor ? new Date(input.scheduledFor) : null;
+    await repos().campaign.update(campaign.id, {
+      approvalStatus: "pending",
+      approvalRequestedBy: auth.brokerId,
+      approvalRequestedAt: new Date(),
+      approvalScheduledFor: scheduledFor && scheduledFor > new Date() ? scheduledFor : null,
+      approvalNote: null,
+    });
+    await auditLog({
+      actor: { type: "broker", id: auth.brokerId },
+      action: "campaign.approval.request",
+      meta: { campaignId: campaign.id, name: campaign.name, recipients: checked.recipients },
+    });
+    await notifyApprovers({
+      kind: "campaign",
+      id: campaign.id,
+      name: campaign.name,
+      requesterId: auth.brokerId,
+      detail: `It would go to ${checked.recipients} ${checked.recipients === 1 ? "client" : "clients"}${
+        scheduledFor && scheduledFor > new Date()
+          ? `, from ${scheduledFor.toLocaleString("en-AU", { dateStyle: "medium", timeStyle: "short", timeZone: "Australia/Sydney" })}`
+          : " as soon as you approve it"
+      }. Subject: "${campaign.subject}".`,
+    });
+    revalidatePath(`/marketing/campaigns/${campaign.id}`);
+    revalidatePath("/marketing/campaigns");
+    return { ok: true, recipients: checked.recipients, scheduled: false, pendingApproval: true };
+  }
+
+  const launched = await launchCampaign(campaign, input.scheduledFor, auth.brokerId);
+  if (!launched.ok) return launched;
+  /* An admin pressing Send on something waiting for them is approving it. */
+  if (campaign.approvalStatus === "pending") {
+    await repos().campaign.update(campaign.id, {
+      approvalStatus: null,
+      approvedBy: auth.brokerId,
+      approvedAt: new Date(),
+      approvalNote: null,
+    });
+    if (campaign.approvalRequestedBy) {
+      await notifyRequester({
+        kind: "campaign",
+        id: campaign.id,
+        name: campaign.name,
+        requesterId: campaign.approvalRequestedBy,
+        approverId: auth.brokerId,
+        approved: true,
+        detail: launched.scheduled
+          ? `It's scheduled, for ${launched.recipients} clients.`
+          : `It's sending now, to ${launched.recipients} clients.`,
+      });
+    }
+  }
+  revalidatePath(`/marketing/campaigns/${campaign.id}`);
+  revalidatePath("/marketing/campaigns");
+  return launched;
+}
+
+/**
+ * Check a campaign can go, and (unless dryRun) freeze its recipients
+ * and start or schedule it. Shared by an admin's Send and an admin's
+ * approval of someone else's request.
+ */
+async function launchCampaign(
+  campaign: NonNullable<Awaited<ReturnType<ReturnType<typeof repos>["campaign"]["get"]>>>,
+  scheduledForIso: string | null,
+  actorId: string,
+  opts: { dryRun?: boolean } = {},
+): Promise<Result<{ recipients: number; scheduled: boolean }>> {
   if (!isEditable(campaign.status as CampaignStatus)) {
     return { ok: false, error: `This campaign is already ${campaign.status}.` };
   }
@@ -539,6 +626,8 @@ export async function startCampaignAction(
     return { ok: false, error: "This audience reaches nobody." };
   }
 
+  if (opts.dryRun) return { ok: true, recipients: mailable.length, scheduled: false };
+
   /* A/B assignment happens here, once, at the same moment the audience
      is frozen. Assigning at send time would let a restart reshuffle who
      saw which subject, and the arms would stop meaning anything. */
@@ -561,7 +650,7 @@ export async function startCampaignAction(
   }));
   const landed = await repos().campaign.setRecipients(campaign.id, rows);
 
-  const scheduledFor = input.scheduledFor ? new Date(input.scheduledFor) : null;
+  const scheduledFor = scheduledForIso ? new Date(scheduledForIso) : null;
   const scheduled = scheduledFor !== null && scheduledFor > new Date();
 
   await repos().campaign.update(campaign.id, {
@@ -572,7 +661,7 @@ export async function startCampaignAction(
   });
 
   await auditLog({
-    actor: { type: "broker", id: auth.brokerId },
+    actor: { type: "broker", id: actorId },
     action: scheduled ? "campaign.schedule" : "campaign.start",
     meta: {
       campaignId: campaign.id,
@@ -597,9 +686,111 @@ export async function startCampaignAction(
     }
   }
 
-  revalidatePath(`/marketing/campaigns/${campaign.id}`);
-  revalidatePath("/marketing/campaigns");
   return { ok: true, recipients: landed, scheduled };
+}
+
+/** The requester (or an admin) takes a request back, to change it. */
+export async function withdrawCampaignApprovalAction(id: string): Promise<Result> {
+  const auth = await requireMailflow();
+  if (!auth.ok) return auth;
+  const campaign = await repos().campaign.get(id);
+  if (!campaign) return { ok: false, error: "Campaign not found." };
+  if (!mayActAs(auth, campaign.fromBrokerId)) return { ok: false, error: OWN_NAME_ONLY };
+  if (campaign.approvalStatus !== "pending") return { ok: false, error: "Nothing is waiting for approval." };
+  await repos().campaign.update(id, { approvalStatus: null, approvalScheduledFor: null });
+  await auditLog({
+    actor: { type: "broker", id: auth.brokerId },
+    action: "campaign.approval.withdraw",
+    meta: { campaignId: id },
+  });
+  revalidatePath(`/marketing/campaigns/${id}`);
+  revalidatePath("/marketing/campaigns");
+  return { ok: true };
+}
+
+/**
+ * An admin approves: the campaign starts (or is scheduled for the time
+ * the requester chose, if that's still ahead) exactly as if they'd
+ * pressed Send, still reaching only the sender's own clients.
+ */
+export async function approveCampaignAction(
+  id: string,
+): Promise<Result<{ recipients: number; scheduled: boolean }>> {
+  const auth = await requireMailflowAdmin();
+  if (!auth.ok) return auth;
+  const campaign = await repos().campaign.get(id);
+  if (!campaign) return { ok: false, error: "Campaign not found." };
+  if (campaign.approvalStatus !== "pending") return { ok: false, error: "Nothing is waiting for approval." };
+
+  const when = campaign.approvalScheduledFor && campaign.approvalScheduledFor > new Date()
+    ? campaign.approvalScheduledFor.toISOString()
+    : null;
+  const launched = await launchCampaign(campaign, when, auth.brokerId);
+  if (!launched.ok) return launched;
+
+  await repos().campaign.update(id, {
+    approvalStatus: null,
+    approvedBy: auth.brokerId,
+    approvedAt: new Date(),
+    approvalNote: null,
+  });
+  await auditLog({
+    actor: { type: "broker", id: auth.brokerId },
+    action: "campaign.approval.approve",
+    meta: { campaignId: id, requestedBy: campaign.approvalRequestedBy, recipients: launched.recipients },
+  });
+  if (campaign.approvalRequestedBy) {
+    await notifyRequester({
+      kind: "campaign",
+      id,
+      name: campaign.name,
+      requesterId: campaign.approvalRequestedBy,
+      approverId: auth.brokerId,
+      approved: true,
+      detail: launched.scheduled
+        ? `It's scheduled, for ${launched.recipients} clients.`
+        : `It's sending now, to ${launched.recipients} clients.`,
+    });
+  }
+  revalidatePath(`/marketing/campaigns/${id}`);
+  revalidatePath("/marketing/campaigns");
+  return launched;
+}
+
+/** An admin sends it back with a note; the requester can change it and ask again. */
+export async function returnCampaignAction(id: string, note: string): Promise<Result> {
+  const auth = await requireMailflowAdmin();
+  if (!auth.ok) return auth;
+  const campaign = await repos().campaign.get(id);
+  if (!campaign) return { ok: false, error: "Campaign not found." };
+  if (campaign.approvalStatus !== "pending") return { ok: false, error: "Nothing is waiting for approval." };
+  const trimmed = String(note ?? "").trim().slice(0, 1000);
+  if (!trimmed) return { ok: false, error: "Say what needs changing." };
+
+  await repos().campaign.update(id, {
+    approvalStatus: "returned",
+    approvalNote: trimmed,
+    approvalScheduledFor: null,
+  });
+  await auditLog({
+    actor: { type: "broker", id: auth.brokerId },
+    action: "campaign.approval.return",
+    meta: { campaignId: id, requestedBy: campaign.approvalRequestedBy },
+  });
+  if (campaign.approvalRequestedBy) {
+    await notifyRequester({
+      kind: "campaign",
+      id,
+      name: campaign.name,
+      requesterId: campaign.approvalRequestedBy,
+      approverId: auth.brokerId,
+      approved: false,
+      note: trimmed,
+    });
+  }
+  revalidatePath(`/marketing/campaigns/${id}`);
+  revalidatePath("/marketing/campaigns");
+  return { ok: true };
 }
 
 /** Stop a send mid-flight. The queue is left intact so it can resume. */

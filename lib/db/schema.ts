@@ -854,6 +854,18 @@ export const campaigns = pgTable(
     /** "a" | "b" once decided. */
     abWinner: text("ab_winner"),
     abDecidedAt: timestamp("ab_decided_at", { withTimezone: true }),
+
+    /* ---- Approval (someone given Mailflow on its own) ---- */
+    /** null (none asked) | "pending" | "returned" (sent back with a note). */
+    approvalStatus: text("approval_status"),
+    approvalRequestedBy: text("approval_requested_by"),
+    approvalRequestedAt: timestamp("approval_requested_at", { withTimezone: true }),
+    /** The admin's note when sending it back. */
+    approvalNote: text("approval_note"),
+    approvedBy: text("approved_by"),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    /** When the requester asked for it to go, if scheduled. */
+    approvalScheduledFor: timestamp("approval_scheduled_for", { withTimezone: true }),
   },
   (t) => [
     index("campaigns_status_idx").on(t.status),
@@ -1165,6 +1177,16 @@ export const automations = pgTable(
 
     trackOpens: boolean("track_opens").notNull().default(true),
     trackClicks: boolean("track_clicks").notNull().default(true),
+
+    /* ---- Approval (someone given Mailflow on its own) ---- */
+    /** null (none asked) | "pending" | "returned" (sent back with a note). */
+    approvalStatus: text("approval_status"),
+    approvalRequestedBy: text("approval_requested_by"),
+    approvalRequestedAt: timestamp("approval_requested_at", { withTimezone: true }),
+    /** The admin's note when sending it back. */
+    approvalNote: text("approval_note"),
+    approvedBy: text("approved_by"),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
   },
   (t) => [
     index("automations_status_idx").on(t.status),

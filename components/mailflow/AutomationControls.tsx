@@ -6,6 +6,7 @@ import {
   activateAutomationAction,
   deleteAutomationAction,
   pauseAutomationAction,
+  withdrawAutomationApprovalAction,
 } from "@/app/(mailflow)/marketing/automations/actions";
 
 /**
@@ -19,9 +20,14 @@ import {
 export function AutomationControls({
   id,
   status,
+  needsApproval = false,
+  approvalStatus = null,
 }: {
   id: string;
   status: string;
+  /** Someone given Mailflow on its own: turning on asks an admin. */
+  needsApproval?: boolean;
+  approvalStatus?: string | null;
 }) {
   const router = useRouter();
   const [error, setError] = React.useState<string | null>(null);
@@ -48,6 +54,20 @@ export function AutomationControls({
           >
             Pause
           </button>
+        ) : needsApproval && approvalStatus === "pending" ? (
+          <>
+            <span className="text-[11.5px] font-semibold" style={{ color: "#6b4f12" }}>
+              Waiting for approval
+            </span>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => run(() => withdrawAutomationApprovalAction(id))}
+              className="mf-quiet h-[30px] rounded-md border border-hairline bg-surface px-2.5 text-[12px] font-semibold text-ink-soft transition-colors hover:bg-paper-warm disabled:opacity-50"
+            >
+              Withdraw
+            </button>
+          </>
         ) : (
           <button
             type="button"
@@ -56,7 +76,7 @@ export function AutomationControls({
             className="mf-quiet h-[30px] rounded-md px-3 text-[12px] font-bold transition-colors disabled:opacity-50"
             style={{ backgroundColor: "#e3ad4b", color: "#2c1d02" }}
           >
-            {status === "paused" ? "Resume" : "Turn on"}
+            {needsApproval ? "Ask to turn on" : status === "paused" ? "Resume" : "Turn on"}
           </button>
         )}
         {status !== "live" && (

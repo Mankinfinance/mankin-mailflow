@@ -1,5 +1,6 @@
 "use client";
 
+import { ApprovalNotice } from "./ApprovalBar";
 import * as React from "react";
 import { CalendarClock, Lock, LoaderCircle } from "lucide-react";
 import type { AudiencePreview } from "@/app/(mailflow)/marketing/campaigns/actions";
@@ -35,6 +36,13 @@ export interface ReachRailProps {
   onSend: () => void;
   pending: boolean;
   status: { tone: "ok" | "error"; text: string } | null;
+  /** Set for someone given Mailflow on its own: Send asks an admin. */
+  approval?: {
+    status: "pending" | "returned" | null;
+    note?: string | null;
+    requestedAt?: string;
+    onWithdraw: () => void;
+  };
 }
 
 export function ReachRail({
@@ -50,6 +58,7 @@ export function ReachRail({
   onSend,
   pending,
   status,
+  approval,
 }: ReachRailProps) {
   const count = preview?.count ?? 0;
   const blocked = blockedBy.length > 0;
@@ -213,14 +222,29 @@ export function ReachRail({
           </GhostButton>
         </div>
 
-        <SendButton
-          count={count}
-          blocked={blocked}
-          empty={empty}
-          scheduled={Boolean(scheduledFor)}
-          pending={pending}
-          onClick={onSend}
-        />
+        {approval?.status === "returned" && (
+          <div className="mb-2.5">
+            <ApprovalNotice status="returned" note={approval.note} />
+          </div>
+        )}
+        {approval?.status === "pending" ? (
+          <ApprovalNotice
+            status="pending"
+            requestedAt={approval.requestedAt}
+            onWithdraw={approval.onWithdraw}
+            pending={pending}
+          />
+        ) : (
+          <SendButton
+            count={count}
+            blocked={blocked}
+            empty={empty}
+            scheduled={Boolean(scheduledFor)}
+            pending={pending}
+            onClick={onSend}
+            ask={Boolean(approval)}
+          />
+        )}
 
         {blocked && (
           <p className="mt-2 flex items-start gap-1.5 text-[11px] text-danger">
@@ -302,6 +326,7 @@ function SendButton({
   scheduled,
   pending,
   onClick,
+  ask = false,
 }: {
   count: number;
   blocked: boolean;
@@ -309,6 +334,8 @@ function SendButton({
   scheduled: boolean;
   pending: boolean;
   onClick: () => void;
+  /** Ask an admin to approve instead of sending. */
+  ask?: boolean;
 }) {
   const disabled = blocked || empty || pending;
 
@@ -318,7 +345,11 @@ function SendButton({
       ? { backgroundColor: "#eceae4", color: "#a5a8b0" }
       : { backgroundColor: "#e3ad4b", color: "#2c1d02" };
 
-  const label = empty
+  const label = ask
+    ? empty
+      ? "Ask for approval"
+      : `Ask for approval · ${count} ${count === 1 ? "person" : "people"}`
+    : empty
     ? "Send campaign"
     : scheduled
       ? `Schedule for ${count} ${count === 1 ? "person" : "people"}`

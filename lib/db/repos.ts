@@ -4082,6 +4082,13 @@ function mockRepos(): RepoBundle {
           abDecideAfterHours: row.abDecideAfterHours ?? 4,
           abWinner: row.abWinner ?? null,
           abDecidedAt: row.abDecidedAt ?? null,
+          approvalStatus: row.approvalStatus ?? null,
+          approvalRequestedBy: row.approvalRequestedBy ?? null,
+          approvalRequestedAt: row.approvalRequestedAt ?? null,
+          approvalNote: row.approvalNote ?? null,
+          approvedBy: row.approvedBy ?? null,
+          approvedAt: row.approvedAt ?? null,
+          approvalScheduledFor: row.approvalScheduledFor ?? null,
         };
         mockCampaignStore.set(id, campaign);
         return campaign;
@@ -4337,6 +4344,12 @@ function mockRepos(): RepoBundle {
           activatedAt: row.activatedAt ?? null,
           trackOpens: row.trackOpens ?? true,
           trackClicks: row.trackClicks ?? true,
+          approvalStatus: row.approvalStatus ?? null,
+          approvalRequestedBy: row.approvalRequestedBy ?? null,
+          approvalRequestedAt: row.approvalRequestedAt ?? null,
+          approvalNote: row.approvalNote ?? null,
+          approvedBy: row.approvedBy ?? null,
+          approvedAt: row.approvedAt ?? null,
         };
         mockAutomationStore.set(id, automation);
         return automation;

@@ -1,3 +1,4 @@
+import { ApprovalBar } from "@/components/mailflow/ApprovalBar";
 import { mailflowRole } from "@/lib/auth/permissions";
 import { notFound } from "next/navigation";
 import { MailflowNav } from "@/components/mailflow/MailflowNav";
@@ -89,7 +90,7 @@ export default async function MarketingCampaignPage({
     ].sort();
     // A real count on first paint, so the rail never opens on a zero that
     // then jumps once the client-side recount lands.
-    const initial = await previewAudienceAction(audience, campaign.topicId);
+    const initial = await previewAudienceAction(audience, campaign.topicId, campaign.fromBrokerId);
 
     /* The hour to schedule for, from every click the firm has recorded.
        Shown beside the scheduler rather than applied silently: the
@@ -106,6 +107,19 @@ export default async function MarketingCampaignPage({
         title={campaign.name}
         context={`Draft · last saved ${campaign.updatedAt.toLocaleString("en-AU")}`}
       >
+        {isAdmin && campaign.approvalStatus === "pending" && campaign.approvalRequestedBy && (
+          <ApprovalBar
+            kind="campaign"
+            id={campaign.id}
+            requesterName={teamMember(campaign.approvalRequestedBy).name}
+            requestedAt={new Date(campaign.approvalRequestedAt ?? campaign.updatedAt).toLocaleString("en-AU", { dateStyle: "medium", timeStyle: "short", timeZone: "Australia/Sydney" })}
+            detail={`It goes only to ${teamMember(campaign.fromBrokerId).name.split(" ")[0]}'s own clients (the count is on the right), ${
+              campaign.approvalScheduledFor
+                ? `from ${new Date(campaign.approvalScheduledFor).toLocaleString("en-AU", { dateStyle: "medium", timeStyle: "short", timeZone: "Australia/Sydney" })}`
+                : "as soon as you approve it"
+            }.`}
+          />
+        )}
         {!mine && (
           <p className="mb-3 rounded-md border border-hairline bg-paper-warm px-3 py-2 text-[12px] text-ink-soft">
             This campaign goes out under {teamMember(campaign.fromBrokerId).name}&apos;s name, so only
@@ -134,6 +148,14 @@ export default async function MarketingCampaignPage({
             .map((f) => ({ id: f.id, name: f.name, alt: f.altText }))}
           appUrl={portalBaseUrl()}
           brokers={senders}
+          needsApproval={!isAdmin}
+          approval={{
+            status: (campaign.approvalStatus as "pending" | "returned" | null) ?? null,
+            note: campaign.approvalNote ?? null,
+            requestedAt: campaign.approvalRequestedAt
+              ? new Date(campaign.approvalRequestedAt).toLocaleString("en-AU", { dateStyle: "medium", timeStyle: "short", timeZone: "Australia/Sydney" })
+              : null,
+          }}
           scopedSenders={(
             await Promise.all(
               senders.map(async (m): Promise<string | null> =>

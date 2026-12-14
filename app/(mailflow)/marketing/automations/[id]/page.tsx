@@ -1,3 +1,4 @@
+import { ApprovalBar, ApprovalNotice } from "@/components/mailflow/ApprovalBar";
 import { mailflowRole } from "@/lib/auth/permissions";
 import { notFound } from "next/navigation";
 import { MailflowNav } from "@/components/mailflow/MailflowNav";
@@ -31,8 +32,8 @@ export default async function AutomationPage({
   if (!automation) notFound();
   /* Someone given Mailflow on its own changes only sequences that send
      under their name; anyone else's is shown read-only. */
-  const mine =
-    (await mailflowRole(broker.id)) === "admin" || automation.fromBrokerId === broker.id;
+  const isAdmin = (await mailflowRole(broker.id)) === "admin";
+  const mine = isAdmin || automation.fromBrokerId === broker.id;
 
   const parsed = AutomationFlowSchema.safeParse(automation.flow);
   const [stats, runs, settings, tagCounts] = await Promise.all([
@@ -129,10 +130,36 @@ export default async function AutomationPage({
             title={automation.name}
             context={context}
             actions={
-              mine ? <AutomationControls id={automation.id} status={automation.status} /> : undefined
+              mine ? (
+                <AutomationControls
+                  id={automation.id}
+                  status={automation.status}
+                  needsApproval={!isAdmin}
+                  approvalStatus={automation.approvalStatus}
+                />
+              ) : undefined
             }
           />
 
+          {isAdmin && automation.approvalStatus === "pending" && automation.approvalRequestedBy && (
+            <ApprovalBar
+              kind="sequence"
+              id={automation.id}
+              requesterName={teamMember(automation.approvalRequestedBy).name}
+              requestedAt={new Date(automation.approvalRequestedAt ?? automation.updatedAt).toLocaleString("en-AU", { dateStyle: "medium", timeStyle: "short", timeZone: "Australia/Sydney" })}
+              detail={`It goes only to ${teamMember(automation.fromBrokerId).name.split(" ")[0]}'s own clients, from the next check after you approve it.`}
+            />
+          )}
+          {!isAdmin && mine && automation.approvalStatus === "returned" && (
+            <div className="mb-4">
+              <ApprovalNotice status="returned" note={automation.approvalNote} />
+            </div>
+          )}
+          {!isAdmin && mine && automation.status === "live" && (
+            <p className="mb-4 rounded-md border border-hairline bg-paper-warm px-3 py-2 text-[12px] text-ink-soft">
+              This sequence is on. To change it, pause it first. Turning it back on needs approval again.
+            </p>
+          )}
           {!mine && (
             <p className="mb-4 rounded-md border border-hairline bg-paper-warm px-3 py-2 text-[12px] text-ink-soft">
               This sequence sends under {teamMember(automation.fromBrokerId).name}&apos;s name, so only
@@ -202,7 +229,7 @@ export default async function AutomationPage({
             <AutomationEditor
               automationId={automation.id}
               live={automation.status === "live"}
-              readOnly={!mine}
+              readOnly={!mine || (!isAdmin && (automation.status === "live" || automation.approvalStatus === "pending"))}
               fromBrokerId={automation.fromBrokerId}
               fromName={teamMember(automation.fromBrokerId).name}
               signature={settings.signature}

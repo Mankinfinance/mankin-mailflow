@@ -1,3 +1,4 @@
+import { ApprovalTag } from "@/components/mailflow/ApprovalBar";
 import Link from "next/link";
 import { currentSettings } from "@/lib/mailflow/current-settings";
 import { MailflowNav } from "@/components/mailflow/MailflowNav";
@@ -136,6 +137,7 @@ export default async function AutomationsPage() {
                       </td>
                       <td className="px-3.5 py-2.5">
                         <AutomationStatusPill status={automation.status} />
+                        <ApprovalTag status={automation.approvalStatus} />
                       </td>
                       <td className="px-3.5 py-2.5 text-right text-[12px] tabular-nums text-ink-soft">
                         {entered}

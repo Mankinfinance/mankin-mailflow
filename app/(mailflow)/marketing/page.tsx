@@ -1,3 +1,4 @@
+import { mailflowRole } from "@/lib/auth/permissions";
 import Link from "next/link";
 import { ArrowRight, History } from "lucide-react";
 import {
@@ -62,6 +63,7 @@ export default async function MailflowDashboard() {
 
   /* Each source falls back to empty on its own and is listed at the top
      when it does, so one failure is a note on the page, not a dead page. */
+  const isAdmin = (await mailflowRole(broker.id)) === "admin";
   const { load, failures } = createLoader({ heal: migrateOnce });
   const [campaigns, suppressions, settlements, deals, automations, forms] =
     await Promise.all([
@@ -72,6 +74,26 @@ export default async function MailflowDashboard() {
       load("Sequences", () => repos().automation.list(), []),
       load("Forms", () => repos().form.list(), []),
     ]);
+
+  /* Requests from people given Mailflow on its own, for an admin. */
+  const waiting = [
+    ...campaigns
+      .filter((c) => c.approvalStatus === "pending")
+      .map((c) => ({
+        name: c.name,
+        kind: "Campaign",
+        by: teamMember(c.approvalRequestedBy ?? c.fromBrokerId).name,
+        href: `/marketing/campaigns/${c.id}`,
+      })),
+    ...automations
+      .filter((a) => a.approvalStatus === "pending")
+      .map((a) => ({
+        name: a.name,
+        kind: "Sequence",
+        by: teamMember(a.approvalRequestedBy ?? a.fromBrokerId).name,
+        href: `/marketing/automations/${a.id}`,
+      })),
+  ];
 
   const recipientsByCampaign = new Map(
     await Promise.all(
@@ -215,6 +237,28 @@ export default async function MailflowDashboard() {
           />
 
           <LoadProblems failures={failures} />
+
+          {isAdmin && waiting.length > 0 && (
+            <section
+              aria-label="Waiting for your approval"
+              className="mb-[22px] rounded-[10px] border px-4 py-3"
+              style={{ backgroundColor: "#fbf3e4", borderColor: "#e5d3ab" }}
+            >
+              <p className="text-[13px] font-semibold" style={{ color: "#6b4f12" }}>
+                Waiting for your approval
+              </p>
+              <ul className="mt-1.5 space-y-1">
+                {waiting.map((w) => (
+                  <li key={w.href} className="text-[12.5px]" style={{ color: "#6b4f12" }}>
+                    <Link href={w.href} className="font-semibold underline underline-offset-2">
+                      {w.name}
+                    </Link>{" "}
+                    · {w.kind} from {w.by}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {/* ── Last sent campaign ── */}
           {last && lastStats ? (

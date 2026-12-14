@@ -10,6 +10,7 @@ import {
   saveSegmentAction,
   sendTestAction,
   startCampaignAction,
+  withdrawCampaignApprovalAction,
   type AudiencePreview,
 } from "@/app/(mailflow)/marketing/campaigns/actions";
 import { saveCampaignAsTemplateAction } from "@/app/(mailflow)/marketing/templates/actions";
@@ -56,6 +57,9 @@ export interface MailflowEditorProps {
   brokers: Array<{ id: string; name: string; short: string; initials: string }>;
   /** Senders who reach only their own clients (everyone but admins). */
   scopedSenders?: string[];
+  /** Someone given Mailflow on its own: Send asks an admin to approve. */
+  needsApproval?: boolean;
+  approval?: { status: "pending" | "returned" | null; note: string | null; requestedAt: string | null };
   lenderCodes: string[];
   stages: Array<{ id: string; label: string }>;
   allTags: Array<{ tag: string; count: number }>;
@@ -79,6 +83,8 @@ export function MailflowEditor({
   campaign,
   brokers,
   scopedSenders = [],
+  needsApproval = false,
+  approval,
   lenderCodes,
   stages,
   allTags,
@@ -417,7 +423,9 @@ export function MailflowEditor({
             : "now";
           if (
             !window.confirm(
-              `Send "${draft.name}" to ${count} ${count === 1 ? "person" : "people"} ${when}?`,
+              needsApproval
+                ? `Ask an admin to approve "${draft.name}" for ${count} ${count === 1 ? "person" : "people"} ${when}?`
+                : `Send "${draft.name}" to ${count} ${count === 1 ? "person" : "people"} ${when}?`,
             )
           ) {
             return;
@@ -429,10 +437,29 @@ export function MailflowEditor({
               id: draft.id,
               scheduledFor: scheduledFor || null,
             });
-            if (result.ok) router.refresh();
-            else setStatus({ tone: "error", text: result.error });
+            if (result.ok) {
+              if (result.pendingApproval) {
+                setStatus({ tone: "ok", text: "Sent to an admin to approve. You'll get an email when they do." });
+              }
+              router.refresh();
+            } else setStatus({ tone: "error", text: result.error });
           });
         }}
+        approval={
+          needsApproval
+            ? {
+                status: approval?.status ?? null,
+                note: approval?.note,
+                requestedAt: approval?.requestedAt ?? undefined,
+                onWithdraw: () =>
+                  startTransition(async () => {
+                    const r = await withdrawCampaignApprovalAction(draft.id);
+                    if (r.ok) router.refresh();
+                    else setStatus({ tone: "error", text: r.error });
+                  }),
+              }
+            : undefined
+        }
       />
     </div>
   );
