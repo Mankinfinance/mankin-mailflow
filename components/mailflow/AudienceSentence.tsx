@@ -42,6 +42,20 @@ export interface AudienceSentenceProps {
   ownClientsOf?: string;
 }
 
+const ENGAGEMENT_CHOICES: Array<{
+  label: string;
+  engaged: number | null;
+  quiet: number | null;
+  skip: number | null;
+}> = [
+  { label: "Anyone", engaged: null, quiet: null, skip: null },
+  { label: "Opened or clicked in the last 30 days", engaged: 30, quiet: null, skip: null },
+  { label: "… in the last 90 days", engaged: 90, quiet: null, skip: null },
+  { label: "Leave out anyone quiet for 12 months", engaged: null, quiet: null, skip: 365 },
+  { label: "Only those quiet for 6 months", engaged: null, quiet: 182, skip: null },
+  { label: "… for 12 months", engaged: null, quiet: 365, skip: null },
+];
+
 const LOAN_STATUS_LABELS: Record<string, string> = {
   active: "Settled",
   discharged: "Discharged",
@@ -298,6 +312,46 @@ export function AudienceSentence({
           )}
         </Clause>
       )}
+
+      {/* Engagement: one choice at a time, so the sentence stays readable. */}
+      <Clause lead="Engagement">
+        <ChipRow>
+          {ENGAGEMENT_CHOICES.map((c) => (
+            <ValueChip
+              key={c.label}
+              cream={c.engaged === null && c.quiet === null && c.skip === null}
+              selected={
+                value.engagedWithinDays === c.engaged &&
+                value.quietForDays === c.quiet &&
+                (value.skipQuietForDays ?? null) === c.skip
+              }
+              onClick={() =>
+                onChange({ engagedWithinDays: c.engaged, quietForDays: c.quiet, skipQuietForDays: c.skip })
+              }
+            >
+              {c.label}
+            </ValueChip>
+          ))}
+        </ChipRow>
+        {value.engagedWithinDays !== null && (
+          <p className="mt-1.5 text-[11px] leading-relaxed text-ink-mute">
+            Counts campaign and sequence emails. Apple Mail opens emails by itself, so some
+            &ldquo;opened&rdquo; people never read it; clicks are certain.
+          </p>
+        )}
+        {(value.skipQuietForDays ?? null) !== null && (
+          <p className="mt-1.5 text-[11px] leading-relaxed text-ink-mute">
+            Leaves out people we&apos;ve emailed who haven&apos;t opened or clicked anything in a year.
+            Mailing people who never open can push your emails towards junk for everyone.
+          </p>
+        )}
+        {value.quietForDays !== null && (
+          <p className="mt-1.5 text-[11px] leading-relaxed text-ink-mute">
+            Only people we&apos;ve emailed who haven&apos;t opened or clicked anything since: for a
+            win-back email.
+          </p>
+        )}
+      </Clause>
 
       <Clause lead="Skipping">
         {allTags.length > 0 && (

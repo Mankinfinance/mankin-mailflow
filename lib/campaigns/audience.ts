@@ -239,6 +239,9 @@ export interface ResolveAudienceInput {
    * nobody, which is the honest answer when everyone opened it.
    */
   restrictToEmails?: string[];
+  /** Last email from us and last open or click, per lower-cased email.
+   *  Only read when the filter has an engagement clause. */
+  engagement?: Record<string, { lastSentAt: Date | null; lastEngagedAt: Date | null }>;
   /** Injected so the "years since settlement" merge field is testable. */
   today?: Date;
 }
@@ -255,6 +258,9 @@ export interface ResolvedAudience {
   droppedByTag: number;
   /** Contacts dropped for not being in the restriction set. */
   droppedNotInSet: number;
+  /** Contacts dropped by the engagement clause. Optional so results
+   *  built before it existed still type-check. */
+  droppedByEngagement?: number;
 }
 
 /**
@@ -273,6 +279,32 @@ export function resolveAudience(input: ResolveAudienceInput): ResolvedAudience {
   let droppedDuplicate = 0;
   let droppedByTag = 0;
   let droppedNotInSet = 0;
+  let droppedByEngagement = 0;
+
+  /* Engagement: "opened or clicked in the last N days" keeps the warm;
+     "nothing opened in N days" keeps people we have emailed who have
+     gone quiet (someone never emailed isn't quiet, just new). */
+  const engagement = input.engagement ?? {};
+  const dayMs = 86_400_000;
+  const engagedSince =
+    filter.engagedWithinDays !== null ? today.getTime() - filter.engagedWithinDays * dayMs : null;
+  const quietSince = filter.quietForDays !== null ? today.getTime() - filter.quietForDays * dayMs : null;
+  const skipQuietSince =
+    (filter.skipQuietForDays ?? null) !== null ? today.getTime() - filter.skipQuietForDays! * dayMs : null;
+  const engagementAllows = (email: string): boolean => {
+    if (engagedSince === null && quietSince === null && skipQuietSince === null) return true;
+    const e = engagement[email];
+    const last = e?.lastEngagedAt?.getTime() ?? null;
+    if (engagedSince !== null && (last === null || last < engagedSince)) return false;
+    if (quietSince !== null) {
+      if (!e?.lastSentAt) return false;
+      if (last !== null && last >= quietSince) return false;
+    }
+    if (skipQuietSince !== null && e?.lastSentAt && (last === null || last < skipQuietSince)) {
+      return false;
+    }
+    return true;
+  };
 
   const restrictTo =
     input.restrictToEmails === undefined
@@ -315,6 +347,10 @@ export function resolveAudience(input: ResolveAudienceInput): ResolvedAudience {
       droppedByTag += 1;
       return;
     }
+    if (!engagementAllows(member.email)) {
+      droppedByEngagement += 1;
+      return;
+    }
     members.push(member);
   };
 
@@ -348,6 +384,7 @@ export function resolveAudience(input: ResolveAudienceInput): ResolvedAudience {
     droppedDuplicate,
     droppedByTag,
     droppedNotInSet,
+    droppedByEngagement,
   };
 }
 

@@ -392,6 +392,11 @@ export interface CampaignRepo {
     campaignId: string,
     rows: NewCampaignRecipient[],
   ): Promise<number>;
+  /**
+   * Each address's last email from us and last open or click, across
+   * campaigns and sequences. Lower-cased addresses; only those emailed.
+   */
+  engagementByEmail(): Promise<Record<string, { lastSentAt: Date | null; lastEngagedAt: Date | null }>>;
   listRecipients(
     campaignId: string,
     filter?: { statuses?: string[]; limit?: number },
@@ -1967,6 +1972,39 @@ function realRepos(): RepoBundle {
           if (!isMissingRelation(err)) throw err;
           await ensureCampaignTables(db);
           return await write();
+        }
+      },
+      async engagementByEmail() {
+        const db = getDb();
+        try {
+          const rows = await db.execute(sql`
+            select lower(email) as email,
+                   max(sent_at) as last_sent_at,
+                   max(greatest(opened_at, clicked_at)) as last_engaged_at
+            from (
+              select email, sent_at, opened_at, clicked_at from campaign_recipients
+              union all
+              select email, sent_at, opened_at, clicked_at from automation_sends
+            ) e
+            where sent_at is not null
+            group by lower(email)
+          `);
+          const list = (Array.isArray(rows) ? rows : (rows as { rows: unknown[] }).rows) as Array<{
+            email: string;
+            last_sent_at: string | Date | null;
+            last_engaged_at: string | Date | null;
+          }>;
+          const out: Record<string, { lastSentAt: Date | null; lastEngagedAt: Date | null }> = {};
+          for (const r of list) {
+            out[r.email] = {
+              lastSentAt: r.last_sent_at ? new Date(r.last_sent_at) : null,
+              lastEngagedAt: r.last_engaged_at ? new Date(r.last_engaged_at) : null,
+            };
+          }
+          return out;
+        } catch (err) {
+          if (!isMissingRelation(err)) throw err;
+          return {};
         }
       },
       async listRecipients(campaignId, filter = {}) {
@@ -4160,6 +4198,22 @@ function mockRepos(): RepoBundle {
           landed += 1;
         }
         return landed;
+      },
+      async engagementByEmail() {
+        const out: Record<string, { lastSentAt: Date | null; lastEngagedAt: Date | null }> = {};
+        const add = (email: string, sentAt: Date | null, openedAt: Date | null, clickedAt: Date | null) => {
+          if (!sentAt) return;
+          const key = email.toLowerCase();
+          const cur = out[key] ?? { lastSentAt: null, lastEngagedAt: null };
+          if (!cur.lastSentAt || sentAt > cur.lastSentAt) cur.lastSentAt = sentAt;
+          for (const t of [openedAt, clickedAt]) {
+            if (t && (!cur.lastEngagedAt || t > cur.lastEngagedAt)) cur.lastEngagedAt = t;
+          }
+          out[key] = cur;
+        };
+        for (const r of mockRecipientStore.values()) add(r.email, r.sentAt, r.openedAt, r.clickedAt);
+        for (const r of mockAutomationSendStore.values()) add(r.email, r.sentAt, r.openedAt, r.clickedAt);
+        return out;
       },
       async listRecipients(campaignId, filter = {}) {
         let rows = Array.from(mockRecipientStore.values())

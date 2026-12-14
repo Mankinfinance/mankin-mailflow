@@ -402,6 +402,11 @@ async function resolveFor(chosen: AudienceFilter, scopeTo: string | null) {
       .map((r) => r.email);
   }
 
+  const engagement =
+    filter.engagedWithinDays !== null || filter.quietForDays !== null || filter.skipQuietForDays !== null
+      ? await repos().campaign.engagementByEmail()
+      : undefined;
+
   return resolveAudience({
     filter,
     settlements,
@@ -409,6 +414,7 @@ async function resolveFor(chosen: AudienceFilter, scopeTo: string | null) {
     contacts,
     tagsByEmail,
     restrictToEmails,
+    engagement,
   });
 }
 

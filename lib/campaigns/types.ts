@@ -112,6 +112,18 @@ export const AudienceFilterSchema = z.object({
    * to one broker, or exclude a tag.
    */
   nonOpenersOf: z.string().nullable().default(null),
+
+  /* ---- Engagement (campaign and sequence emails) ---- */
+
+  /** Keep only people who opened or clicked an email of ours within
+   *  this many days. Null: no requirement. */
+  engagedWithinDays: z.number().int().positive().max(3650).nullable().default(null),
+  /** Keep only people we have emailed who haven't opened or clicked
+   *  anything for this many days. Null: no requirement. */
+  quietForDays: z.number().int().positive().max(3650).nullable().default(null),
+  /** Leave out people we have emailed who haven't opened or clicked
+   *  anything for this many days. Never-emailed people stay in. */
+  skipQuietForDays: z.number().int().positive().max(3650).nullable().default(null),
 });
 
 export type AudienceFilter = z.infer<typeof AudienceFilterSchema>;

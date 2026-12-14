@@ -357,3 +357,51 @@ describe("your own list as a source", () => {
     expect(r.members.map((m) => m.email)).toEqual(["sarah@example.com"]);
   });
 });
+
+describe("engagement", () => {
+  const day = 86_400_000;
+  const ago = (n: number) => new Date(TODAY.getTime() - n * day);
+  /* warm: clicked 10 days ago · lapsed: opened 200 days ago · ghost:
+     emailed, never opened · fresh: never emailed */
+  const people = ["warm", "lapsed", "ghost", "fresh"].map((n) =>
+    settlement({ id: n, email: `${n}@example.com` }),
+  );
+  const engagement = {
+    "warm@example.com": { lastSentAt: ago(12), lastEngagedAt: ago(10) },
+    "lapsed@example.com": { lastSentAt: ago(20), lastEngagedAt: ago(200) },
+    "ghost@example.com": { lastSentAt: ago(400), lastEngagedAt: null },
+  };
+  const who = (f: Partial<AudienceFilter>) =>
+    resolveAudience({ filter: filter(f), settlements: people, deals: [], engagement, today: TODAY })
+      .members.map((m) => m.email.split("@")[0]);
+
+  it("leaves the audience alone with no engagement clause", () => {
+    expect(who({})).toEqual(["warm", "lapsed", "ghost", "fresh"]);
+  });
+
+  it("keeps people who opened or clicked within the window", () => {
+    expect(who({ engagedWithinDays: 30 })).toEqual(["warm"]);
+    expect(who({ engagedWithinDays: 365 })).toEqual(["warm", "lapsed"]);
+  });
+
+  it("keeps only people we've emailed who have gone quiet", () => {
+    expect(who({ quietForDays: 182 })).toEqual(["lapsed", "ghost"]);
+    expect(who({ quietForDays: 365 })).toEqual(["ghost"]);
+  });
+
+  it("can leave the quiet out while keeping people never emailed", () => {
+    expect(who({ skipQuietForDays: 365 })).toEqual(["warm", "lapsed", "fresh"]);
+    expect(who({ skipQuietForDays: 182 })).toEqual(["warm", "fresh"]);
+  });
+
+  it("counts who the clause dropped", () => {
+    const r = resolveAudience({
+      filter: filter({ engagedWithinDays: 30 }),
+      settlements: people,
+      deals: [],
+      engagement,
+      today: TODAY,
+    });
+    expect(r.droppedByEngagement).toBe(3);
+  });
+});
