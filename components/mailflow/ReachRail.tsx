@@ -66,6 +66,7 @@ export function ReachRail({
   approval,
 }: ReachRailProps) {
   const count = preview?.count ?? 0;
+  const [teamOpen, setTeamOpen] = React.useState(false);
   const blocked = blockedBy.length > 0;
   const empty = count === 0;
 
@@ -225,9 +226,19 @@ export function ReachRail({
           <GhostButton onClick={onSaveAsTemplate} disabled={pending}>
             Save as template
           </GhostButton>
+          {onSendTestTo && team.length > 1 && (
+            <GhostButton onClick={() => setTeamOpen((o) => !o)} disabled={pending}>
+              Send test to team
+            </GhostButton>
+          )}
         </div>
-        {onSendTestTo && team.length > 1 && (
-          <TeamTest team={team} pending={pending} onSend={onSendTestTo} />
+        {onSendTestTo && team.length > 1 && teamOpen && (
+          <TeamTest
+            team={team}
+            pending={pending}
+            onSend={onSendTestTo}
+            onClose={() => setTeamOpen(false)}
+          />
         )}
 
         {approval?.status === "returned" && (
@@ -402,27 +413,18 @@ function TeamTest({
   team,
   pending,
   onSend,
+  onClose,
 }: {
   team: Array<{ id: string; name: string }>;
   pending: boolean;
   onSend: (teamIds: string[]) => void;
+  onClose: () => void;
 }) {
-  const [open, setOpen] = React.useState(false);
-  const [picked, setPicked] = React.useState<string[]>([]);
+  /* Everyone to start with; untick anyone who shouldn't get it. */
+  const [picked, setPicked] = React.useState<string[]>(() => team.map((t) => t.id));
   const toggle = (id: string) =>
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
 
-  if (!open) {
-    return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="mf-quiet mb-2.5 text-[11.5px] font-semibold text-brand underline underline-offset-2"
-      >
-        Send a test to the team…
-      </button>
-    );
-  }
   return (
     <div className="mb-2.5 rounded-md border border-hairline bg-paper px-2.5 py-2">
       <div className="mb-1.5 flex items-center justify-between">
@@ -463,7 +465,7 @@ function TeamTest({
         </button>
         <button
           type="button"
-          onClick={() => setOpen(false)}
+          onClick={onClose}
           className="mf-quiet h-[30px] rounded-md border border-hairline bg-surface px-2.5 text-[12px] font-semibold text-ink-soft"
         >
           Cancel
