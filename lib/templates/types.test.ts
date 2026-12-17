@@ -86,7 +86,8 @@ describe("the library's house rules", () => {
 
   it("writes like a broker, not a marketer", () => {
     for (const t of BUILT_IN_TEMPLATES) {
-      const text = `${t.subject}\n${t.body}`;
+      // Picture markup (![description](address)) isn't an exclamation.
+      const text = `${t.subject}\n${t.body}`.replace(/!\[/g, "[");
       expect(text, t.id).not.toContain("\u2014");
       expect(text, t.id).not.toContain("!");
       expect(text.toLowerCase(), t.id).not.toContain("no obligation");
@@ -97,12 +98,22 @@ describe("the library's house rules", () => {
     // A hard-coded booking URL sends every client to one person's
     // calendar. The only other link allowed is the Google review page.
     for (const t of BUILT_IN_TEMPLATES) {
-      const links = [...t.body.matchAll(/\]\(([^)]+)\)/g)].map((m) => m[1]);
+      // Links only: pictures are ![description](address) and checked below.
+      const links = [...t.body.matchAll(/(?<!!\[[^\]]*)\]\(([^)]+)\)/g)].map((m) => m[1]);
       for (const href of links) {
         expect(
           href === "{{booking_url}}" || href === MANKIN_REVIEW_URL,
           `${t.id}: ${href}`,
         ).toBe(true);
+      }
+    }
+  });
+
+  it("only uses pictures we host, with a description", () => {
+    for (const t of BUILT_IN_TEMPLATES) {
+      for (const m of t.body.matchAll(/!\[([^\]]*)\]\(([^)]+)\)/g)) {
+        expect(m[1].trim().length, `${t.id}: description`).toBeGreaterThan(10);
+        expect(m[2], t.id).toMatch(/^https:\/\/mail\.mankinfinance\.com\/brand\//);
       }
     }
   });
