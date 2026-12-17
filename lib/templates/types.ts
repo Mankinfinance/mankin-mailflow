@@ -889,7 +889,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "December 2026. Open through the holidays except public holidays, support team away 18 Dec to 4 Jan, and a first look at the client app and property value tracking.",
     category: "Seasonal",
     icon: "gift",
-    subject: "Merry Christmas from Mankin Finance, our holiday hours and what's coming in 2027",
+    subject: "Merry Christmas, and our holiday hours",
     lines: [
       "Hi {{first_name}},",
       "",
