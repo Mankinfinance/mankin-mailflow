@@ -44,6 +44,43 @@ export interface LibraryImage {
   alt: string;
 }
 
+/** Upload one picture to the File manager. */
+async function uploadImage(
+  file: File,
+): Promise<{ ok: true; img: LibraryImage } | { ok: false; error: string }> {
+  try {
+    const body = new FormData();
+    body.append("file", file);
+    const resp = await fetch("/api/files/upload", { method: "POST", body });
+    const result = (await resp.json()) as
+      | { ok: true; file: { id: string; name: string; altText?: string } }
+      | { ok: false; error: string };
+    if (!result.ok) return { ok: false, error: result.error };
+    return { ok: true, img: { id: result.file.id, name: result.file.name, alt: result.file.altText ?? "" } };
+  } catch {
+    return { ok: false, error: "That upload didn't reach the server. Try again." };
+  }
+}
+
+/** A readable description from a file name: "team-photo_2026.png" -> "team photo 2026". */
+function altFromName(name: string): string {
+  return name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim();
+}
+
+/** Picture files in a drop or a paste. */
+function imageFiles(list: FileList | DataTransferItemList | null | undefined): File[] {
+  if (!list) return [];
+  const out: File[] = [];
+  for (let i = 0; i < list.length; i++) {
+    const item = list[i];
+    const file = item instanceof File ? item : (item as DataTransferItem).kind === "file" ? (item as DataTransferItem).getAsFile() : null;
+    if (file && file.type.startsWith("image/")) out.push(file);
+  }
+  return out;
+}
+
+const hasFiles = (e: React.DragEvent) => Array.from(e.dataTransfer.types).includes("Files");
+
 export interface BlockEditorHandle {
   /** Put text (a merge field) where the cursor was last, or at the end. */
   insertText: (text: string) => void;
@@ -96,6 +133,12 @@ export const BlockEditor = React.forwardRef<
   const drag = React.useRef<Drag | null>(null);
   const focus = React.useRef<Focus | null>(null);
   const [library, setLibrary] = React.useState(images);
+  const [uploadNote, setUploadNote] = React.useState<{ tone: "busy" | "error"; text: string } | null>(null);
+  /* The latest blocks, for an insert that lands after an upload. */
+  const blocksRef = React.useRef(blocks);
+  React.useEffect(() => {
+    blocksRef.current = blocks;
+  }, [blocks]);
 
   /* The body can change from outside: the Text view, "Correct it" on a
      merge-field typo, a template. Re-read it then, and only then, so
@@ -157,6 +200,46 @@ export const BlockEditor = React.forwardRef<
     insertAt(i + 1, copy);
   }
 
+  /**
+   * Upload dropped or pasted pictures and place each as an Image block at
+   * `index` (after the selected block, or at the end, when not given).
+   */
+  async function addPictures(files: File[], index?: number) {
+    if (files.length === 0) return;
+    setUploadNote({
+      tone: "busy",
+      text: files.length === 1 ? "Uploading the picture…" : `Uploading ${files.length} pictures…`,
+    });
+    const base = appUrl.replace(/\/+$/, "");
+    const added: Block[] = [];
+    const failed: string[] = [];
+    for (const file of files) {
+      const r = await uploadImage(file);
+      if (!r.ok) {
+        failed.push(`${file.name || "A picture"}: ${r.error}`);
+        continue;
+      }
+      setLibrary((l) => [r.img, ...l]);
+      added.push({
+        id: newBlockId(),
+        kind: "image",
+        url: `${base}/api/files/${r.img.id}`,
+        alt: r.img.alt || altFromName(r.img.name),
+      });
+    }
+    if (added.length > 0) {
+      const cur = blocksRef.current;
+      const sel = selected ? cur.findIndex((b) => b.id === selected) : -1;
+      const at = index ?? (sel >= 0 ? sel + 1 : cur.length);
+      const next = [...cur];
+      next.splice(Math.min(at, next.length), 0, ...added);
+      commit(next);
+      setSelected(added[added.length - 1].id);
+      setAnnounce(`${added.length} picture${added.length === 1 ? "" : "s"} added.`);
+    }
+    setUploadNote(failed.length ? { tone: "error", text: failed.join(" ") } : null);
+  }
+
   React.useImperativeHandle(ref, () => ({
     insertText(text: string) {
       const f = focus.current;
@@ -197,12 +280,13 @@ export const BlockEditor = React.forwardRef<
   /* ---- drag and drop ---- */
 
   function dragOverBlock(e: React.DragEvent, index: number) {
-    if (!drag.current) return;
+    const files = !drag.current && hasFiles(e);
+    if (!drag.current && !files) return;
     e.preventDefault();
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const after = e.clientY > rect.top + rect.height / 2;
     setDropAt(after ? index + 1 : index);
-    e.dataTransfer.dropEffect = drag.current.type === "new" ? "copy" : "move";
+    e.dataTransfer.dropEffect = files || drag.current?.type === "new" ? "copy" : "move";
   }
 
   function drop(e: React.DragEvent) {
@@ -213,7 +297,15 @@ export const BlockEditor = React.forwardRef<
     setDropAt(null);
     setDraggable(null);
     setMovingId(null);
-    if (!d) return;
+    if (!d) {
+      /* Pictures dragged in from the desktop or a folder. */
+      const files = imageFiles(e.dataTransfer.files);
+      if (files.length > 0) void addPictures(files, at);
+      else if (e.dataTransfer.files.length > 0) {
+        setUploadNote({ tone: "error", text: "Only pictures can be dropped in (PNG, JPG, GIF or WebP)." });
+      }
+      return;
+    }
     if (d.type === "new") insertAt(at, emptyBlock(d.kind));
     else move(d.id, at);
   }
@@ -229,6 +321,14 @@ export const BlockEditor = React.forwardRef<
     <div
       className="rounded-md border"
       style={{ borderColor: invalid ? "#c74b47" : "var(--color-hairline)" }}
+      onPaste={(e) => {
+        /* A copied screenshot or picture becomes an Image block. Text
+           pastes into the field as usual. */
+        const files = imageFiles(e.clipboardData?.items);
+        if (files.length === 0) return;
+        e.preventDefault();
+        void addPictures(files);
+      }}
     >
       {/* Palette */}
       <div
@@ -264,9 +364,12 @@ export const BlockEditor = React.forwardRef<
         className="px-3 py-3 sm:px-5"
         style={{ backgroundColor: "#f7f5f0" }}
         onDragOver={(e) => {
-          if (!drag.current) return;
+          if (!drag.current && !hasFiles(e)) return;
           e.preventDefault();
           if (blocks.length === 0 || e.target === e.currentTarget) setDropAt(blocks.length);
+        }}
+        onDragLeave={(e) => {
+          if (!drag.current && e.currentTarget === e.target) setDropAt(null);
         }}
         onDrop={drop}
       >
@@ -279,7 +382,7 @@ export const BlockEditor = React.forwardRef<
               className="rounded-md border-2 border-dashed px-4 py-10 text-center text-[12.5px] text-ink-mute"
               style={{ borderColor: dropAt !== null ? "#4151a8" : "var(--color-hairline)" }}
             >
-              Drag a block here, or click one above.
+              Drag a block here, or click one above. You can also drop or paste a picture.
             </div>
           )}
           {blocks.map((block, i) => (
@@ -354,7 +457,7 @@ export const BlockEditor = React.forwardRef<
             <div
               className="h-6"
               onDragOver={(e) => {
-                if (!drag.current) return;
+                if (!drag.current && !hasFiles(e)) return;
                 e.preventDefault();
                 setDropAt(blocks.length);
               }}
@@ -363,8 +466,17 @@ export const BlockEditor = React.forwardRef<
               <DropLine show={dropAt === blocks.length} />
             </div>
           )}
+          {uploadNote && (
+            <p
+              role={uploadNote.tone === "error" ? "alert" : "status"}
+              className={"mt-1 rounded px-2 py-1 text-[11.5px] " + (uploadNote.tone === "error" ? "bg-danger-soft text-danger" : "bg-paper text-ink-soft")}
+            >
+              {uploadNote.text}
+            </p>
+          )}
           <p className="mt-1 border-t pt-2 text-[10.5px] text-ink-faint" style={{ borderColor: "#eceae4" }}>
-            Your signature, the licence lines and the unsubscribe footer are added below this when it sends.
+            Drop a picture anywhere above, or paste a screenshot, to add it. Your signature, the
+            licence lines and the unsubscribe footer are added below this when it sends.
           </p>
         </div>
       </div>
@@ -471,20 +583,27 @@ function BlockBody({
       );
     case "list":
       return (
-        <div className="flex gap-2" style={{ fontSize: 13.5, lineHeight: 1.55, color: "#1a1a1a" }}>
-          <div aria-hidden="true" className="select-none text-ink-mute">
-            {block.items.map((_, i) => (
-              <div key={i}>•</div>
+        /* A copy of the items as a real bulleted list sits underneath,
+           with the text invisible, so each bullet lines up with the
+           start of its item even when the item wraps onto two lines. */
+        <div className="relative" style={{ fontSize: 13.5, lineHeight: 1.55, color: "#1a1a1a" }}>
+          <ul
+            aria-hidden="true"
+            className="m-0 list-disc pl-[18px] text-transparent marker:text-[#8a8d96]"
+            style={{ whiteSpace: "pre-wrap", overflowWrap: "break-word" }}
+          >
+            {block.items.map((item, i) => (
+              <li key={i}>{item || "\u200b"}</li>
             ))}
-          </div>
-          <AutoTextarea
+          </ul>
+          <textarea
             aria-label="List, one item per line"
             value={block.items.join("\n")}
             placeholder="One item per line"
             onChange={(e) => onPatch({ items: e.target.value.split("\n") })}
             onFocus={onFocusField("items")}
-            className={BARE}
-            style={{ fontSize: 13.5, lineHeight: 1.55 }}
+            className={BARE + " absolute inset-0 h-full overflow-hidden pl-[18px]"}
+            style={{ fontSize: 13.5, lineHeight: 1.55, overflowWrap: "break-word" }}
           />
         </div>
       );
