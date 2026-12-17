@@ -912,6 +912,8 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "- Message our team directly, with a notification when we reply or your loan moves forward",
       "- Keep an eye on your loan after it settles: your rate, your repayments, and how much sooner you could own your home by paying a little extra",
       "- Hear from us if your rate falls behind what lenders are offering, and book a review in one tap",
+      "- Run the numbers yourself with an offset calculator, refinance savings, borrowing power, loan splits and suburb reports",
+      "- Tell us about your next loan in a minute, and we'll call you to talk it through",
       "",
       "# Also coming: your property's value",
       "",
