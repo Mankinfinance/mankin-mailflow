@@ -149,6 +149,7 @@ export default async function MarketingCampaignPage({
           appUrl={portalBaseUrl()}
           brokers={senders}
           needsApproval={!isAdmin}
+          team={TEAM.filter((m) => m.email).map((m) => ({ id: m.id, name: m.name }))}
           approval={{
             status: (campaign.approvalStatus as "pending" | "returned" | null) ?? null,
             note: campaign.approvalNote ?? null,

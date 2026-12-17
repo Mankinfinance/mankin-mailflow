@@ -430,6 +430,8 @@ async function resolveFor(chosen: AudienceFilter, scopeTo: string | null) {
  */
 export async function sendTestAction(
   id: string,
+  /** Team member ids to send the test to; just you when omitted. */
+  teamIds?: string[],
 ): Promise<Result<{ to: string }>> {
   const auth = await requireMailflow();
   if (!auth.ok) return auth;
@@ -445,32 +447,48 @@ export async function sendTestAction(
   const resolved = await resolveFor(filter, await clientScopeFor(campaign.fromBrokerId));
   const standIn: AudienceMember | undefined = resolved.members[0];
 
-  const to = teamMember(auth.brokerId).email;
-  if (!to) {
-    return { ok: false, error: "Your team profile has no email address." };
-  }
-
-  try {
-    await sendOneCampaignEmail({
-      campaign,
-      recipient: {
-        email: standIn?.email ?? to,
-        name: standIn?.name ?? "Test recipient",
-        firstName: standIn?.firstName ?? "there",
-        fields: standIn?.fields ?? { first_name: "there" },
-        // A test send always shows subject A: the broker is checking
-        // the wording, not participating in the experiment.
-        variant: "a",
-      },
-      toOverride: to,
-    });
-  } catch (err) {
+  /* Only the team's own mailboxes: a test never reaches a client. */
+  const ids = Array.isArray(teamIds) && teamIds.length > 0 ? [...new Set(teamIds)] : [auth.brokerId];
+  if (ids.length > 10) return { ok: false, error: "Send a test to 10 people at most." };
+  const recipients = ids.map((tid) => TEAM.find((m) => m.id === tid && m.email));
+  if (recipients.some((m) => !m)) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : String(err),
+      error: ids.length === 1 && ids[0] === auth.brokerId
+        ? "Your team profile has no email address."
+        : "Tests only go to people on the team.",
     };
   }
+  const addresses = recipients.map((m) => m!.email);
+  /* Anyone but you gets "[Test]" in the subject, so nobody mistakes it
+     for the real thing. */
+  const forOthers = ids.some((tid) => tid !== auth.brokerId);
+  const asSent = forOthers ? { ...campaign, subject: `[Test] ${campaign.subject}` } : campaign;
 
+  for (const to of addresses) {
+    try {
+      await sendOneCampaignEmail({
+        campaign: asSent,
+        recipient: {
+          email: standIn?.email ?? to,
+          name: standIn?.name ?? "Test recipient",
+          firstName: standIn?.firstName ?? "there",
+          fields: standIn?.fields ?? { first_name: "there" },
+          // A test send always shows subject A: the broker is checking
+          // the wording, not participating in the experiment.
+          variant: "a",
+        },
+        toOverride: to,
+      });
+    } catch (err) {
+      return {
+        ok: false,
+        error: `${err instanceof Error ? err.message : String(err)} (sending to ${to})`,
+      };
+    }
+  }
+
+  const to = addresses.join(", ");
   await auditLog({
     actor: { type: "broker", id: auth.brokerId },
     action: "campaign.test.send",

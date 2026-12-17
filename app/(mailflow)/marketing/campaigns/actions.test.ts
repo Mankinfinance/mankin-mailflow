@@ -25,6 +25,8 @@ vi.mock("@/lib/mailflow/approval", () => ({
   },
 }));
 process.env.MOCK_OUTLOOK_SEND = "true";
+process.env.AUTH_SECRET ??= "test-secret";
+process.env.NEXT_PUBLIC_APP_URL ??= "https://app.example.com";
 vi.mock("next/cache", () => ({
   revalidatePath: () => {},
   revalidateTag: () => {},
@@ -42,6 +44,7 @@ const {
   approveCampaignAction,
   returnCampaignAction,
   withdrawCampaignApprovalAction,
+  sendTestAction,
 } = await import("./actions");
 const { repos } = await import("@/lib/db/repos");
 
@@ -304,5 +307,33 @@ describe("approval, when someone given Mailflow on its own presses Send", () => 
     ]);
     me = "na";
     role = "admin";
+  });
+});
+
+describe("test sends", () => {
+  it("go to chosen people on the team, and never anyone else", async () => {
+    role = "admin";
+    me = "mm";
+    const c = await repos().campaign.create({
+      name: "Holiday",
+      subject: "Hi",
+      body: "Hello",
+      status: "draft",
+      audience: { sources: ["deals"] },
+      fromBrokerId: "mm",
+      createdBy: "mm",
+    });
+    const mine = await sendTestAction(c.id);
+    expect(mine.ok && mine.to).toBe("michael@mankinfinance.com");
+    const team = await sendTestAction(c.id, ["mm", "na", "mp"]);
+    expect(team.ok && team.to).toBe(
+      "michael@mankinfinance.com, nathan@mankinfinance.com, maddison@mankinfinance.com",
+    );
+    expect((await sendTestAction(c.id, ["mm", "someone@client.com"])).ok).toBe(false);
+    expect((await sendTestAction(c.id, Array.from({ length: 11 }, () => "na").map((x, i) => (i ? x : "mm")))).ok).toBe(true);
+    // Nothing was sent to clients: still a draft with no recipients.
+    expect((await repos().campaign.get(c.id))!.status).toBe("draft");
+    expect((await repos().campaign.stats(c.id)).total).toBe(0);
+    me = "na";
   });
 });

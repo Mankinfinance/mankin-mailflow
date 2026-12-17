@@ -59,6 +59,8 @@ export interface MailflowEditorProps {
   scopedSenders?: string[];
   /** Someone given Mailflow on its own: Send asks an admin to approve. */
   needsApproval?: boolean;
+  /** Everyone on the team with a mailbox, for a test to the team. */
+  team?: Array<{ id: string; name: string }>;
   approval?: { status: "pending" | "returned" | null; note: string | null; requestedAt: string | null };
   lenderCodes: string[];
   stages: Array<{ id: string; label: string }>;
@@ -84,6 +86,7 @@ export function MailflowEditor({
   brokers,
   scopedSenders = [],
   needsApproval = false,
+  team = [],
   approval,
   lenderCodes,
   stages,
@@ -384,6 +387,19 @@ export function MailflowEditor({
             setStatus(null);
             if (!(await save())) return;
             const result = await sendTestAction(draft.id);
+            setStatus(
+              result.ok
+                ? { tone: "ok", text: `Test sent to ${result.to}.` }
+                : { tone: "error", text: result.error },
+            );
+          })
+        }
+        team={team}
+        onSendTestTo={(ids) =>
+          startTransition(async () => {
+            setStatus(null);
+            if (!(await save())) return;
+            const result = await sendTestAction(draft.id, ids);
             setStatus(
               result.ok
                 ? { tone: "ok", text: `Test sent to ${result.to}.` }

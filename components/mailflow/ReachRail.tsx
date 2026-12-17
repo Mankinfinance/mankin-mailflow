@@ -32,6 +32,9 @@ export interface ReachRailProps {
   bestHour: SendWindow | null;
   onSaveDraft: () => void;
   onSendTest: () => void;
+  /** The team, for "Send a test to the team". */
+  team?: Array<{ id: string; name: string }>;
+  onSendTestTo?: (teamIds: string[]) => void;
   onSaveAsTemplate: () => void;
   onSend: () => void;
   pending: boolean;
@@ -54,6 +57,8 @@ export function ReachRail({
   bestHour,
   onSaveDraft,
   onSendTest,
+  team = [],
+  onSendTestTo,
   onSaveAsTemplate,
   onSend,
   pending,
@@ -221,6 +226,9 @@ export function ReachRail({
             Save as template
           </GhostButton>
         </div>
+        {onSendTestTo && team.length > 1 && (
+          <TeamTest team={team} pending={pending} onSend={onSendTestTo} />
+        )}
 
         {approval?.status === "returned" && (
           <div className="mb-2.5">
@@ -384,4 +392,83 @@ function nextOccurrence(hour: number): string {
   at.setHours(hour);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}T${pad(hour)}:00`;
+}
+
+/**
+ * Send the test to chosen people on the team before anyone else sees
+ * it. Team mailboxes only; their copy says "[Test]" in the subject.
+ */
+function TeamTest({
+  team,
+  pending,
+  onSend,
+}: {
+  team: Array<{ id: string; name: string }>;
+  pending: boolean;
+  onSend: (teamIds: string[]) => void;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const [picked, setPicked] = React.useState<string[]>([]);
+  const toggle = (id: string) =>
+    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="mf-quiet mb-2.5 text-[11.5px] font-semibold text-brand underline underline-offset-2"
+      >
+        Send a test to the team…
+      </button>
+    );
+  }
+  return (
+    <div className="mb-2.5 rounded-md border border-hairline bg-paper px-2.5 py-2">
+      <div className="mb-1.5 flex items-center justify-between">
+        <span className="text-[11.5px] font-semibold text-ink-soft">Send a test to</span>
+        <button
+          type="button"
+          onClick={() => setPicked(picked.length === team.length ? [] : team.map((t) => t.id))}
+          className="mf-quiet text-[11px] font-semibold text-brand"
+        >
+          {picked.length === team.length ? "Clear" : "Everyone"}
+        </button>
+      </div>
+      <div className="grid grid-cols-2 gap-x-2 gap-y-1">
+        {team.map((t) => (
+          <label key={t.id} className="flex cursor-pointer items-center gap-1.5 text-[12px] text-ink">
+            <input
+              type="checkbox"
+              checked={picked.includes(t.id)}
+              onChange={() => toggle(t.id)}
+              className="h-3.5 w-3.5 accent-[#161461]"
+            />
+            <span className="truncate">{t.name}</span>
+          </label>
+        ))}
+      </div>
+      <p className="mt-1.5 text-[10.5px] leading-relaxed text-ink-mute">
+        Only these team mailboxes get it, with &ldquo;[Test]&rdquo; in the subject. No client sees it.
+      </p>
+      <div className="mt-2 flex gap-2">
+        <button
+          type="button"
+          disabled={pending || picked.length === 0}
+          onClick={() => onSend(picked)}
+          className="mf-quiet h-[30px] flex-1 rounded-md px-3 text-[12px] font-semibold text-white hover:opacity-90 disabled:opacity-50"
+          style={{ backgroundColor: "#161461" }}
+        >
+          {pending ? "Sending…" : `Send test to ${picked.length || ""} ${picked.length === 1 ? "person" : "people"}`.replace("  ", " ")}
+        </button>
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          className="mf-quiet h-[30px] rounded-md border border-hairline bg-surface px-2.5 text-[12px] font-semibold text-ink-soft"
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
 }
