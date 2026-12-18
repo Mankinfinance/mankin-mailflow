@@ -1,3 +1,4 @@
+import { greetingName } from "@/lib/campaigns/names";
 import type { Deal } from "@/lib/clients/salestrekker/types";
 import { consentAllowsMarketing } from "@/lib/forms/types";
 import type { SettlementRow } from "@/lib/commission-parser";
@@ -204,12 +205,21 @@ export function evaluateTrigger(input: EvaluateTriggerInput): TriggerHit[] {
       const deal = sub.dealId
         ? input.deals.find((d) => d.id === sub.dealId)
         : undefined;
-      const fields = deal ? input.fieldsForDeal(deal) : {};
+      /* Without a deal there are no merge fields yet; the name the form
+         collected still greets them, so it's never "Hi ,". */
+      const fields: Record<string, string> = deal
+        ? input.fieldsForDeal(deal)
+        : {
+            first_name: greetingName(sub.name),
+            full_name: sub.name.trim(),
+            last_name: sub.name.trim().split(/\s+/).slice(1).join(" "),
+          };
+      const firstName = fields.first_name ?? greetingName(deal?.name ?? sub.name);
 
       hits.push({
         email,
         name: deal?.name ?? sub.name,
-        firstName: fields.first_name ?? firstNameOf(sub.name),
+        firstName,
         sourceKind: "deals",
         sourceId: sub.dealId ?? sub.formId,
         brokerId: deal?.brokerId ?? "",
@@ -327,10 +337,6 @@ export function percentPaidDown(s: {
   return (paid / s.settlementAmount) * 100;
 }
 
-function firstNameOf(name: string): string {
-  const first = name.trim().split(/\s+/)[0];
-  return first || "there";
-}
 
 /** Human summary of a trigger, for the canvas and the list. */
 export function describeTrigger(

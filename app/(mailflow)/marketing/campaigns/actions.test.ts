@@ -25,6 +25,13 @@ vi.mock("@/lib/mailflow/approval", () => ({
   },
 }));
 process.env.MOCK_OUTLOOK_SEND = "true";
+const sentMail: Array<{ to: string; html: string; subject: string }> = [];
+vi.mock("@/lib/clients/outlook-mime", async (orig) => ({
+  ...(await orig<typeof import("@/lib/clients/outlook-mime")>()),
+  sendMimeViaGraph: async (m: { to: string; html: string; subject: string }) => {
+    sentMail.push(m);
+  },
+}));
 process.env.AUTH_SECRET ??= "test-secret";
 process.env.NEXT_PUBLIC_APP_URL ??= "https://app.example.com";
 vi.mock("next/cache", () => ({
@@ -331,6 +338,18 @@ describe("test sends", () => {
     );
     expect((await sendTestAction(c.id, ["mm", "someone@client.com"])).ok).toBe(false);
     expect((await sendTestAction(c.id, Array.from({ length: 11 }, () => "na").map((x, i) => (i ? x : "mm")))).ok).toBe(true);
+    // Each test greets the person receiving it, never the client
+    // standing in for the audience, and its links are theirs.
+    sentMail.length = 0;
+    await repos().campaign.update(c.id, { body: "Hi {{first_name}},\n\nHello" });
+    await sendTestAction(c.id, ["mp", "na"]);
+    expect(sentMail.map((m) => m.to)).toEqual([
+      "maddison@mankinfinance.com",
+      "nathan@mankinfinance.com",
+    ]);
+    expect(sentMail[0].html).toContain("Hi Maddison,");
+    expect(sentMail[1].html).toContain("Hi Nathan,");
+    expect(sentMail[0].subject).toBe("[Test] Hi");
     // Nothing was sent to clients: still a draft with no recipients.
     expect((await repos().campaign.get(c.id))!.status).toBe("draft");
     expect((await repos().campaign.stats(c.id)).total).toBe(0);

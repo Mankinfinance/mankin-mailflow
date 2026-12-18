@@ -1,6 +1,6 @@
+import { dealGreetingName, greetingName } from "./names";
 import type { Deal } from "@/lib/clients/salestrekker/types";
 import type { SettlementRow } from "@/lib/commission-parser";
-import { dealGreetingFirstName } from "@/lib/deal-subjects";
 import { teamMember } from "@/lib/team";
 import type { AudienceFilter, AudienceMember } from "./types";
 
@@ -47,18 +47,8 @@ function lastNameOf(clientName: string): string {
   return parts.length > 1 ? parts[parts.length - 1] : "";
 }
 
-/** "Chen, Sarah" and "Sarah Chen" both give "Sarah". */
-function firstNameOf(clientName: string): string {
-  const raw = clientName.trim();
-  if (!raw) return "there";
-  // The commission sheet writes "Last, First" — the parser normalises
-  // most rows, but a stray one still arrives comma-form.
-  if (raw.includes(",")) {
-    const after = raw.split(",")[1]?.trim();
-    if (after) return after.split(/\s+/)[0];
-  }
-  return raw.split(/\s+/)[0] || "there";
-}
+/** The greeting name: see lib/campaigns/names.ts. */
+const firstNameOf = greetingName;
 
 function formatAud(amount: number): string {
   return `$${Math.round(amount).toLocaleString("en-AU")}`;
@@ -163,7 +153,7 @@ function settlementToMember(
 function dealToMember(deal: Deal): AudienceMember | null {
   const email = deal.email.trim().toLowerCase();
   if (!email) return null;
-  const firstName = dealGreetingFirstName(deal);
+  const firstName = dealGreetingName(deal);
   return {
     email,
     name: deal.name,

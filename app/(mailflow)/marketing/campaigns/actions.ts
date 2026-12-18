@@ -15,7 +15,7 @@ import { auditLog } from "@/lib/audit";
 import { currentSettings } from "@/lib/mailflow/current-settings";
 import { getSalestrekkerClient } from "@/lib/clients/salestrekker";
 import { listSettlements } from "@/lib/settlements-store";
-import { TEAM, teamMember } from "@/lib/team";
+import { TEAM } from "@/lib/team";
 import type { NewCampaignRecipient } from "@/lib/db/schema";
 import { MERGE_FIELDS, baseFields, resolveAudience } from "@/lib/campaigns/audience";
 import { unknownMergeFields } from "@/lib/campaigns/merge";
@@ -466,22 +466,26 @@ export async function sendTestAction(
   const asSent = forOthers ? { ...campaign, subject: `[Test] ${campaign.subject}` } : campaign;
 
   for (const [i, to] of addresses.entries()) {
-    /* With nobody in the audience yet, the test is merged for the
-       person receiving it, with the sender's own details and booking
-       link, so it reads as the real thing would. */
+    /* A test greets the person receiving it ("Hi Maddison"), never the
+       client standing in for the audience. The stand-in's other details
+       (loan amount, lender) still fill the merge fields so the email
+       reads as the real thing; with nobody in the audience yet, the
+       sender's own details and booking link do. The links carry the
+       tester's address, so clicking Unsubscribe in a test can't
+       unsubscribe a client. */
     const self = recipients[i]!;
-    const selfFirst = self.name.split(" ")[0];
+    const [selfFirst, ...rest] = self.name.trim().split(/\s+/);
     try {
       await sendOneCampaignEmail({
         campaign: asSent,
         recipient: {
-          email: standIn?.email ?? to,
-          name: standIn?.name ?? self.name,
-          firstName: standIn?.firstName ?? selfFirst,
-          fields: standIn?.fields ?? {
-            ...baseFields(campaign.fromBrokerId),
+          email: to,
+          name: self.name,
+          firstName: selfFirst,
+          fields: {
+            ...(standIn?.fields ?? baseFields(campaign.fromBrokerId)),
             first_name: selfFirst,
-            last_name: self.name.split(" ").slice(1).join(" "),
+            last_name: rest.join(" "),
             full_name: self.name,
           },
           // A test send always shows subject A: the broker is checking

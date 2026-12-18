@@ -1,3 +1,4 @@
+import { NO_NAME } from "./names";
 import { composeHtmlEmail, composePlainEmail } from "@/lib/email-signature";
 import { BUTTON_LINE, DIVIDER_LINE, HEADING_LINE } from "./blocks";
 import type { SignatureSettings } from "@/lib/mailflow/settings";
@@ -397,6 +398,9 @@ function safeFields(fields: Record<string, string>): Record<string, string> {
   for (const [key, value] of Object.entries(fields)) {
     out[key] = SYSTEM_FIELDS.has(key.toLowerCase()) ? value : neutraliseMergeValue(value ?? "");
   }
+  /* "Hi {{first_name}}," never reads "Hi ,": with no name to use, it's
+     "Hi there,". */
+  if (!out.first_name?.trim()) out.first_name = NO_NAME;
   return out;
 }
 

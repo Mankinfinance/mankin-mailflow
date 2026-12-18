@@ -269,7 +269,12 @@ describe("the form-submission trigger", () => {
     });
     expect(hits).toHaveLength(1);
     expect(hits[0].firstName).toBe("Jess");
-    expect(hits[0].fields).toEqual({});
+    // The form's name still fills the merge fields, so it's never "Hi ,".
+    expect(hits[0].fields).toEqual({
+      first_name: "Jess",
+      full_name: "Jess Waller",
+      last_name: "Waller",
+    });
   });
 
   it("uses the deal's merge context when there is one", () => {
