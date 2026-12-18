@@ -8,7 +8,9 @@ import {
   buildOpenDelay,
   buildProgress,
   buildSourceSegments,
+  filterPeople,
   sydneyHour,
+  toReportPeople,
   type ReportRecipient,
 } from "./report";
 
@@ -154,5 +156,36 @@ describe("buildInsights", () => {
   it("suggests following up the people who didn't open, once it's settled", () => {
     const list = base([...many(20, { openAfterMin: 30, clickAfterMin: 31 }), ...many(80)]);
     expect(list.find((i) => i.id === "follow-up")?.title).toBe("80 people haven't opened it");
+  });
+});
+
+describe("who did what", () => {
+  const people = toReportPeople(
+    [
+      { ...r({ email: "u@x.com", unsubscribedAt: new Date(SENT.getTime() + 3600_000), openAfterMin: 30 }), name: "Una", error: null, skipReason: null },
+      { ...r({ email: "c@x.com", openAfterMin: 5, clickAfterMin: 6 }), name: "Cal", error: null, skipReason: null },
+      { ...r({ email: "o@x.com", openAfterMin: 1 }), name: "Ola", error: null, skipReason: null },
+      { ...r({ email: "n@x.com" }), name: "Ned", error: null, skipReason: null },
+      { ...r({ email: "f@x.com", status: "failed", sentAt: null }), name: "Fay", error: "550 mailbox unavailable", skipReason: null },
+    ],
+    new Map([["u@x.com", { feedback: "too-many", note: null }]]),
+  );
+  const emails = (f: Parameters<typeof filterPeople>[1]) => filterPeople(people, f).map((p) => p.email);
+
+  it("lists each group", () => {
+    expect(emails("unsubscribed")).toEqual(["u@x.com"]);
+    expect(emails("clicked")).toEqual(["c@x.com"]);
+    expect(emails("opened").sort()).toEqual(["c@x.com", "o@x.com", "u@x.com"]);
+    expect(emails("not-opened")).toEqual(["n@x.com"]);
+    expect(emails("opened-not-clicked").sort()).toEqual(["o@x.com", "u@x.com"]);
+    expect(emails("not-sent")).toEqual(["f@x.com"]);
+    expect(emails("delivered")).toHaveLength(4);
+  });
+
+  it("carries why they unsubscribed, why it failed, and machine opens", () => {
+    expect(people[0].note).toBe("Too many emails");
+    expect(people[4].note).toBe("550 mailbox unavailable");
+    expect(people[2].autoOpen).toBe(true);
+    expect(people[1].autoOpen).toBe(false);
   });
 });

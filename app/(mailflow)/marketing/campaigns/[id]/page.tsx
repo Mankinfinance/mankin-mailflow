@@ -24,6 +24,7 @@ import {
   buildOpenDelay,
   buildProgress,
   buildSourceSegments,
+  toReportPeople,
   type PastCampaign,
 } from "@/lib/campaigns/report";
 import {
@@ -244,6 +245,20 @@ export default async function MarketingCampaignPage({
       }),
   );
   const comparison = buildComparison(funnel, past);
+  /* Who did what, for the clickable funnel. Only for someone who may
+     see these clients: an admin, or the broker the campaign sends as. */
+  const people = mine
+    ? toReportPeople(
+        recipients,
+        stats.unsubscribed > 0
+          ? new Map(
+              (await repos().campaign.listSuppressions(5000))
+                .filter((s) => s.campaignId === campaign.id)
+                .map((s) => [s.email.toLowerCase(), { feedback: s.feedback, note: s.feedbackNote }]),
+            )
+          : new Map(),
+      )
+    : undefined;
   const lastSent = recipients.reduce<number>((m, r) => Math.max(m, r.sentAt?.getTime() ?? 0), 0);
   const top = bestPerformingLink(clickMap);
   const insightList = buildInsights({
@@ -289,7 +304,7 @@ export default async function MarketingCampaignPage({
             <SendProgress progress={progress} />
             <InsightList insights={insightList} />
             <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2 [&>*]:min-w-0">
-              <FunnelChart funnel={funnel} />
+              <FunnelChart funnel={funnel} people={people} campaignName={campaign.name} />
               <ComparisonCard comparison={comparison} />
             </div>
           </>

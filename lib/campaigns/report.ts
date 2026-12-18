@@ -585,3 +585,102 @@ export function buildInsights(args: {
 
   return out;
 }
+
+/* ---------------------------------------------------------------- */
+/* Who did what                                                      */
+/* ---------------------------------------------------------------- */
+
+/** One recipient, as the "who" lists show them. Dates are ISO strings
+ *  so the list can cross to the browser. */
+export interface ReportPerson {
+  email: string;
+  name: string;
+  status: string;
+  source: string;
+  sentAt: string | null;
+  openedAt: string | null;
+  clickedAt: string | null;
+  unsubscribedAt: string | null;
+  /** Opened within two minutes of delivery and never clicked. */
+  autoOpen: boolean;
+  /** Why it didn't send, or why they unsubscribed when they said. */
+  note: string | null;
+}
+
+export const PEOPLE_FILTERS = [
+  { id: "delivered", label: "Delivered" },
+  { id: "opened", label: "Opened" },
+  { id: "clicked", label: "Clicked" },
+  { id: "unsubscribed", label: "Unsubscribed" },
+  { id: "not-opened", label: "Didn't open" },
+  { id: "opened-not-clicked", label: "Opened, didn't click" },
+  { id: "not-sent", label: "Didn't send" },
+] as const;
+
+export type PeopleFilter = (typeof PEOPLE_FILTERS)[number]["id"];
+
+const FEEDBACK_LABELS: Record<string, string> = {
+  "too-many": "Too many emails",
+  "not-relevant": "Not relevant to them",
+  "done-with-loan": "Finished with their loan",
+  "never-signed-up": "Says they never signed up",
+  other: "Other",
+};
+
+export function toReportPeople(
+  recipients: Array<ReportRecipient & { name: string; error: string | null; skipReason: string | null }>,
+  feedback: Map<string, { feedback: string | null; note: string | null }> = new Map(),
+): ReportPerson[] {
+  const iso = (d: Date | null) => (d ? d.toISOString() : null);
+  return recipients.map((r) => {
+    const fb = feedback.get(r.email.toLowerCase());
+    const why = fb?.feedback
+      ? [FEEDBACK_LABELS[fb.feedback] ?? fb.feedback, fb.note?.trim()].filter(Boolean).join(": ")
+      : null;
+    return {
+      email: r.email,
+      name: r.name,
+      status: r.status,
+      source: SOURCE_LABELS[r.sourceKind] ?? r.sourceKind,
+      sentAt: iso(r.sentAt),
+      openedAt: iso(r.openedAt),
+      clickedAt: iso(r.clickedAt),
+      unsubscribedAt: iso(r.unsubscribedAt),
+      autoOpen: isAutoOpen(r),
+      note:
+        r.status === "failed"
+          ? (r.error ?? "Rejected by the mail server")
+          : r.status === "skipped"
+            ? r.skipReason === "topic"
+              ? "Turned this topic off"
+              : "On the do-not-market list"
+            : r.unsubscribedAt
+              ? why
+              : null,
+    };
+  });
+}
+
+export function filterPeople(people: ReportPerson[], filter: PeopleFilter): ReportPerson[] {
+  const sent = (p: ReportPerson) => p.status === "sent";
+  const opened = (p: ReportPerson) => Boolean(p.openedAt || p.clickedAt);
+  const pick: Record<PeopleFilter, (p: ReportPerson) => boolean> = {
+    delivered: sent,
+    opened: (p) => sent(p) && opened(p),
+    clicked: (p) => sent(p) && Boolean(p.clickedAt),
+    unsubscribed: (p) => sent(p) && Boolean(p.unsubscribedAt),
+    "not-opened": (p) => sent(p) && !opened(p),
+    "opened-not-clicked": (p) => sent(p) && opened(p) && !p.clickedAt,
+    "not-sent": (p) => p.status === "failed" || p.status === "skipped",
+  };
+  /* Most recent action first: the newest unsubscribe, the latest click. */
+  const when = (p: ReportPerson): string =>
+    (filter === "unsubscribed"
+      ? p.unsubscribedAt
+      : filter === "clicked"
+        ? p.clickedAt
+        : filter === "opened" || filter === "opened-not-clicked"
+          ? p.openedAt
+          : p.sentAt) ?? "";
+  return people.filter(pick[filter]).sort((a, b) => when(b).localeCompare(when(a)) || a.name.localeCompare(b.name));
+}

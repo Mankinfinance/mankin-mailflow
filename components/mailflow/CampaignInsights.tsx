@@ -12,7 +12,13 @@ import type {
   Progress,
   SegmentRow,
 } from "@/lib/campaigns/report";
-import { hourLabel } from "@/lib/campaigns/report";
+import {
+  filterPeople,
+  hourLabel,
+  type PeopleFilter,
+  type ReportPerson,
+} from "@/lib/campaigns/report";
+import { PeopleDialog } from "./CampaignPeople";
 
 /**
  * The campaign report's charts and insights.
@@ -162,9 +168,31 @@ export function InsightList({ insights }: { insights: Insight[] }) {
 /* ---------------------------------------------------------------- */
 
 /** Sent, opened, clicked: each bar a share of those sent. */
-export function FunnelChart({ funnel }: { funnel: Funnel }) {
+export function FunnelChart({
+  funnel,
+  people,
+  campaignName = "",
+}: {
+  funnel: Funnel;
+  /** When given, each row opens the list of who's in it. Left out for
+   *  anyone who may not see these clients. */
+  people?: ReportPerson[];
+  campaignName?: string;
+}) {
   const [hover, setHover] = React.useState<string | null>(null);
+  const [open, setOpen] = React.useState<PeopleFilter | null>(null);
   if (funnel.delivered === 0) return null;
+  const FILTER_FOR: Record<string, PeopleFilter> = {
+    sent: "delivered",
+    opened: "opened",
+    clicked: "clicked",
+    unsub: "unsubscribed",
+  };
+  const extra: Array<{ id: PeopleFilter; label: string }> = [
+    { id: "not-opened", label: "Didn't open" },
+    { id: "opened-not-clicked", label: "Opened, didn't click" },
+    { id: "not-sent", label: "Didn't send" },
+  ];
   const rows = [
     {
       key: "sent",
@@ -209,11 +237,31 @@ export function FunnelChart({ funnel }: { funnel: Funnel }) {
           return (
             <div
               key={r.key}
-              className="grid grid-cols-[92px_1fr] items-center gap-3 sm:grid-cols-[110px_1fr_190px]"
+              className={`grid grid-cols-[92px_1fr] items-center gap-3 rounded-md sm:grid-cols-[110px_1fr_190px] ${people ? "-mx-1.5 cursor-pointer px-1.5 py-0.5 hover:bg-paper" : ""}`}
               onMouseEnter={() => setHover(r.key)}
               onMouseLeave={() => setHover(null)}
+              onClick={people ? () => setOpen(FILTER_FOR[r.key]) : undefined}
+              role={people ? "button" : undefined}
+              tabIndex={people ? 0 : undefined}
+              onKeyDown={
+                people
+                  ? (e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setOpen(FILTER_FOR[r.key]);
+                      }
+                    }
+                  : undefined
+              }
+              aria-label={
+                people ? `See who ${r.label.toLowerCase()}` : undefined
+              }
             >
-              <span className="text-[12px] text-ink-soft">{r.label}</span>
+              <span
+                className={`text-[12px] ${people ? "text-brand underline decoration-dotted underline-offset-2" : "text-ink-soft"}`}
+              >
+                {r.label}
+              </span>
               <div
                 className="relative h-5 rounded"
                 style={{ backgroundColor: "var(--color-grid)" }}
@@ -258,6 +306,39 @@ export function FunnelChart({ funnel }: { funnel: Funnel }) {
           );
         })}
       </div>
+      {people && (
+        <>
+          <div
+            className="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t pt-3 text-[11.5px]"
+            style={{ borderColor: "var(--color-hairline-softer)" }}
+          >
+            <span className="text-ink-faint">See who:</span>
+            {extra.map((x) => {
+              const n = filterPeople(people, x.id).length;
+              return (
+                <button
+                  key={x.id}
+                  type="button"
+                  onClick={() => setOpen(x.id)}
+                  className="text-brand underline decoration-dotted underline-offset-2 hover:decoration-solid"
+                >
+                  {x.label} ({fmt(n)})
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1.5 text-[10.5px] text-ink-faint">
+            Click any row to see the people in it.
+          </p>
+          <PeopleDialog
+            people={people}
+            filter={open}
+            onFilter={setOpen}
+            onClose={() => setOpen(null)}
+            campaignName={campaignName}
+          />
+        </>
+      )}
     </Card>
   );
 }
