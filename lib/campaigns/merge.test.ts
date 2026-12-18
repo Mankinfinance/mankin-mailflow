@@ -96,13 +96,15 @@ describe("renderCampaign", () => {
   it("escapes HTML that arrives through a merge value", () => {
     const out = renderCampaign({
       subject: "s",
-      body: "Hi {{first_name}}",
-      fields: { first_name: "<script>alert(1)</script>" },
+      body: "Hi {{first_name}}, your {{lender}} loan",
+      fields: { first_name: "<script>alert(1)</script>", lender: "<script>alert(2)</script>" },
       brokerId: "mm",
       links: LINKS,
     });
     expect(out.html).not.toContain("<script>");
     expect(out.html).toContain("&lt;script&gt;");
+    // A "name" that is markup isn't a name at all.
+    expect(out.html).toContain("Hi there,");
   });
 
   it("always carries the unsubscribe link in both formats", () => {

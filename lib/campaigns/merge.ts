@@ -1,4 +1,4 @@
-import { NO_NAME } from "./names";
+import { checkedGreeting } from "./names";
 import { composeHtmlEmail, composePlainEmail } from "@/lib/email-signature";
 import { BUTTON_LINE, DIVIDER_LINE, HEADING_LINE } from "./blocks";
 import type { SignatureSettings } from "@/lib/mailflow/settings";
@@ -400,7 +400,7 @@ function safeFields(fields: Record<string, string>): Record<string, string> {
   }
   /* "Hi {{first_name}}," never reads "Hi ,": with no name to use, it's
      "Hi there,". */
-  if (!out.first_name?.trim()) out.first_name = NO_NAME;
+  out.first_name = checkedGreeting(out.first_name);
   return out;
 }
 

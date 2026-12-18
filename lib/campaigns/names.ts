@@ -20,6 +20,10 @@
 export const NO_NAME = "there";
 
 const TITLES = new Set(["mr", "mrs", "ms", "miss", "mx", "dr", "prof", "sir", "rev", "master"]);
+const PLACEHOLDERS = new Set([
+  "tbc", "tba", "unknown", "test", "client", "customer", "applicant", "borrower",
+  "none", "nil", "null", "undefined", "na", "n", "name", "first", "firstname", "contact",
+]);
 const ENTITY =
   /\b(pty|ltd|limited|trust|trustee|trustees|holdings|superannuation|super\s+fund|smsf|nominees|investments|group|inc|corp|corporation|company|co\.)\b/i;
 
@@ -40,12 +44,25 @@ function firstOf(person: string): string {
     .trim()
     .split(/\s+/)
     .filter((w) => w.length > 0);
+  let titled = false;
   while (words.length > 1 && TITLES.has(words[0].toLowerCase().replace(/\.$/, ""))) {
     words.shift();
+    titled = true;
   }
+  // "Mrs Smith": what follows a title on its own is a surname.
+  if (titled && words.length === 1) return "";
   const first = words[0] ?? "";
-  // A first name has at least two letters: not "-", "123" or an initial ("Hi J,").
-  if (first.replace(/[^\p{L}]/gu, "").length < 2 || TITLES.has(first.toLowerCase().replace(/\.$/, ""))) {
+  /* A first name is a word: at least two letters, and nothing but
+     letters, hyphens and apostrophes. Not "-", "123", an initial
+     ("Hi J,"), a code from another system ("B520:b559") or a
+     placeholder ("TBC", "Client"). */
+  const bare = first.replace(/[.,;:]+$/, "");
+  if (
+    bare.replace(/[^\p{L}]/gu, "").length < 2 ||
+    !/^[\p{L}][\p{L}'\u2019-]*$/u.test(bare) ||
+    TITLES.has(bare.toLowerCase()) ||
+    PLACEHOLDERS.has(bare.toLowerCase())
+  ) {
     return "";
   }
   return tidyCase(first.replace(/[.,;:]+$/, ""));
@@ -81,9 +98,26 @@ export function greetingName(raw: string | null | undefined): string {
   }
 
   const people = splitPeople(name.replace(/,/g, " & "));
-  const firsts = [...new Set(people.map(firstOf).filter(Boolean))];
+  const all = people.map(firstOf);
+  /* One person in a couple with no usable name ("Kadija and B520:b559")
+     is very likely the one whose inbox this is, so greeting only the
+     other would greet the wrong person. */
+  if (all.some((f) => !f)) return NO_NAME;
+  const firsts = [...new Set(all)];
   if (firsts.length === 0) return NO_NAME;
   return joinWithAnd(firsts.slice(0, 4));
+}
+
+/**
+ * Check a greeting that was worked out earlier, at the moment the email
+ * is built. A campaign freezes its recipients' names when it starts, so
+ * this is what lets a better rule reach emails already in the queue.
+ * "there" stays "there"; anything else goes through greetingName.
+ */
+export function checkedGreeting(value: string | null | undefined): string {
+  const v = (value ?? "").trim();
+  if (!v || v.toLowerCase() === NO_NAME) return NO_NAME;
+  return greetingName(v);
 }
 
 /**
@@ -94,10 +128,12 @@ export function dealGreetingName(deal: {
   name: string;
   applicants?: Array<{ name: string }>;
 }): string {
-  const applicants = (deal.applicants ?? [])
-    .map((a) => greetingName(a?.name))
-    .filter((n) => n !== NO_NAME);
-  const unique = [...new Set(applicants)];
-  if (unique.length >= 2) return joinWithAnd(unique.slice(0, 4));
+  const listed = (deal.applicants ?? []).filter((a) => a?.name?.trim());
+  if (listed.length >= 2) {
+    const names = listed.map((a) => greetingName(a.name));
+    // One applicant unnamed: they may well be the one whose inbox it is.
+    if (names.includes(NO_NAME)) return NO_NAME;
+    return joinWithAnd([...new Set(names)].slice(0, 4));
+  }
   return greetingName(deal.name);
 }
