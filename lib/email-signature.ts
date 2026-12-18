@@ -131,6 +131,25 @@ function displayUrl(url: string): string {
  * address means no band. Tables and inline styles throughout, because
  * Outlook desktop renders with Word and ignores most modern CSS.
  */
+/* The firm's signature pictures, served publicly from Mailflow, used
+   whenever Settings has none of its own. Settings always wins. */
+const SIGNATURE_ASSETS = "https://mail.mankinfinance.com/brand/signature/";
+const DEFAULT_AWARDS: Array<{ imageUrl: string; alt: string }> = [
+  { imageUrl: `${SIGNATURE_ASSETS}award-bankwest-2025.png`, alt: "Bankwest New Brokerage of the Year 2025, Excellence Awardee" },
+  { imageUrl: `${SIGNATURE_ASSETS}award-adviser-rising-star-2024.png`, alt: "The Adviser Australian Broking Awards 2024, Rising Star winner" },
+  { imageUrl: `${SIGNATURE_ASSETS}award-mpa-rising-star-2025.png`, alt: "MPA Rising Star 2025" },
+  { imageUrl: `${SIGNATURE_ASSETS}award-adviser-better-business-2026.png`, alt: "The Adviser Better Business Awards 2026 winner, Best New Office NSW/ACT" },
+  { imageUrl: `${SIGNATURE_ASSETS}award-ab-fast-brokerage-2026.png`, alt: "Australian Broker 2026 Fast Brokerage" },
+  { imageUrl: `${SIGNATURE_ASSETS}award-ab-fast-starter-2026.png`, alt: "Australian Broker 2026 Fast Starter" },
+];
+const DEFAULT_ICONS = {
+  instagram: `${SIGNATURE_ASSETS}instagram.png`,
+  linkedin: `${SIGNATURE_ASSETS}linkedin.png`,
+};
+const DEFAULT_PHOTOS: Record<string, string> = {
+  mm: `${SIGNATURE_ASSETS}michael-mankin.png`,
+};
+
 export function signatureFor(
   brokerId: string,
   options: SignatureOptions = {},
@@ -139,15 +158,16 @@ export function signatureFor(
   const member = memberFor(brokerId);
   const brokerSig = sig.brokers[member.id];
   const title = brokerSig?.title?.trim() || member.role;
-  const photoUrl = brokerSig?.photoUrl?.trim() || "";
+  const photoUrl = brokerSig?.photoUrl?.trim() || DEFAULT_PHOTOS[member.id] || "";
   const phone = formatAuMobile(member.phone);
   const bookingUrl = member.bookingUrl?.trim() ?? "";
   const address = options.postalAddress?.trim() ?? "";
-  const awards = sig.awards.filter((a) => a.imageUrl.trim());
+  const own = sig.awards.filter((a) => a.imageUrl.trim());
+  const awards = own.length > 0 ? own : DEFAULT_AWARDS;
 
   const socials = [
-    { name: "Instagram", url: sig.instagramUrl, icon: sig.instagramIconUrl },
-    { name: "LinkedIn", url: sig.linkedinUrl, icon: sig.linkedinIconUrl },
+    { name: "Instagram", url: sig.instagramUrl, icon: sig.instagramIconUrl.trim() || DEFAULT_ICONS.instagram },
+    { name: "LinkedIn", url: sig.linkedinUrl, icon: sig.linkedinIconUrl.trim() || DEFAULT_ICONS.linkedin },
   ].filter((s) => s.url.trim());
 
   const a = (href: string, text: string, style = `color:${LINK_BLUE};text-decoration:underline;`) =>
@@ -199,12 +219,14 @@ export function signatureFor(
   const awardsRow =
     awards.length === 0
       ? ""
-      : `<tr><td style="padding:14px 0 8px 0;">${awards
-          .map(
-            (aw) =>
-              `<img src="${escapeHtml(aw.imageUrl)}" height="110" alt="${escapeHtml(aw.alt || "Award")}" style="border:0;height:110px;width:auto;vertical-align:middle;margin:0 14px 0 0;">`,
-          )
-          .join("")}</td></tr>`;
+      : /* One row, in table cells, so Outlook can't wrap the badges onto a
+           second line; smaller when there are many so six fit in 600px. */
+        `<tr><td style="padding:14px 0 10px 0;"><table cellpadding="0" cellspacing="0" border="0"><tr>${awards
+          .map((aw, i) => {
+            const h = awards.length > 4 ? 84 : 100;
+            return `<td valign="middle" style="padding:0 ${i === awards.length - 1 ? 0 : 10}px 0 0;"><img src="${escapeHtml(aw.imageUrl)}" height="${h}" alt="${escapeHtml(aw.alt || "Award")}" style="border:0;height:${h}px;width:auto;display:block;"></td>`;
+          })
+          .join("")}</tr></table></td></tr>`;
 
   const bannerRow = address
     ? `<tr><td bgcolor="${BANNER_NAVY}" style="background-color:${BANNER_NAVY};color:#ffffff;padding:14px 16px;font-size:14px;line-height:1.5;font-style:italic;">${escapeHtml(address)}</td></tr>`
@@ -247,11 +269,15 @@ export function signatureFor(
 /* Inline styles reused across the body renderer. Mail clients strip
    <style> blocks, so every element carries its own style attribute. */
 const P_STYLE =
-  "margin:0 0 12px 0;line-height:1.55;font-family:Arial,Helvetica,sans-serif;font-size:13.5px;color:#1a1a1a;";
-const H_STYLE = `margin:18px 0 6px 0;font-weight:bold;font-size:13.5px;color:${BRAND_NAVY};font-family:Arial,Helvetica,sans-serif;letter-spacing:0.02em;`;
+  "margin:0 0 14px 0;line-height:1.55;font-family:Arial,Helvetica,sans-serif;font-size:14.5px;color:#1a1a1a;";
+const H_STYLE = `margin:18px 0 8px 0;font-weight:bold;font-size:14.5px;color:${BRAND_NAVY};font-family:Arial,Helvetica,sans-serif;letter-spacing:0.02em;`;
+/* Outlook (Word) ignores padding on a list and spacing below it, so
+   the indent is a margin and the gap after it is a spacer line. */
 const UL_STYLE =
-  "margin:0 0 12px 0;padding:0 0 0 20px;font-family:Arial,Helvetica,sans-serif;font-size:13.5px;color:#1a1a1a;line-height:1.55;";
-const LI_STYLE = "margin:0 0 4px 0;";
+  "margin:0 0 0 24px;padding:0;font-family:Arial,Helvetica,sans-serif;font-size:14.5px;color:#1a1a1a;line-height:1.55;";
+const LI_STYLE = "margin:0 0 6px 0;padding:0 0 0 2px;";
+const SPACER =
+  '<div style="height:14px;line-height:14px;font-size:14px;mso-line-height-rule:exactly;">&nbsp;</div>';
 
 /** Render inline emphasis: **bold** -> <strong>. Escapes first so any
  *  literal HTML the broker pasted is rendered as text, not markup. */
@@ -312,7 +338,7 @@ export function bodyToHtml(plainBody: string): string {
     const items = listBuf
       .map((b) => `  <li style="${LI_STYLE}">${renderInline(b)}</li>`)
       .join("\n");
-    out.push(`<ul style="${UL_STYLE}">\n${items}\n</ul>`);
+    out.push(`<ul style="${UL_STYLE}">\n${items}\n</ul>`, SPACER);
     listBuf = [];
   }
 

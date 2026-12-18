@@ -17,7 +17,7 @@ import { getSalestrekkerClient } from "@/lib/clients/salestrekker";
 import { listSettlements } from "@/lib/settlements-store";
 import { TEAM, teamMember } from "@/lib/team";
 import type { NewCampaignRecipient } from "@/lib/db/schema";
-import { MERGE_FIELDS, resolveAudience } from "@/lib/campaigns/audience";
+import { MERGE_FIELDS, baseFields, resolveAudience } from "@/lib/campaigns/audience";
 import { unknownMergeFields } from "@/lib/campaigns/merge";
 import { assignVariants } from "@/lib/campaigns/ab-test";
 import {
@@ -465,15 +465,25 @@ export async function sendTestAction(
   const forOthers = ids.some((tid) => tid !== auth.brokerId);
   const asSent = forOthers ? { ...campaign, subject: `[Test] ${campaign.subject}` } : campaign;
 
-  for (const to of addresses) {
+  for (const [i, to] of addresses.entries()) {
+    /* With nobody in the audience yet, the test is merged for the
+       person receiving it, with the sender's own details and booking
+       link, so it reads as the real thing would. */
+    const self = recipients[i]!;
+    const selfFirst = self.name.split(" ")[0];
     try {
       await sendOneCampaignEmail({
         campaign: asSent,
         recipient: {
           email: standIn?.email ?? to,
-          name: standIn?.name ?? "Test recipient",
-          firstName: standIn?.firstName ?? "there",
-          fields: standIn?.fields ?? { first_name: "there" },
+          name: standIn?.name ?? self.name,
+          firstName: standIn?.firstName ?? selfFirst,
+          fields: standIn?.fields ?? {
+            ...baseFields(campaign.fromBrokerId),
+            first_name: selfFirst,
+            last_name: self.name.split(" ").slice(1).join(" "),
+            full_name: self.name,
+          },
           // A test send always shows subject A: the broker is checking
           // the wording, not participating in the experiment.
           variant: "a",

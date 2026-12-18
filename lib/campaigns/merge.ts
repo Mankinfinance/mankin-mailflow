@@ -232,8 +232,8 @@ function restoreImagesHtml(
     const src = escapeHtml(image.url);
     const alt = escapeHtml(image.alt);
     return (
-      `<img src="${src}" alt="${alt}" width="560" ` +
-      `style="max-width:100%;height:auto;display:block;border:0;margin:18px 0;">`
+      `<img src="${src}" alt="${alt}" width="600" ` +
+      `style="width:100%;max-width:600px;height:auto;display:block;border:0;margin:18px 0;">`
     );
   });
 }

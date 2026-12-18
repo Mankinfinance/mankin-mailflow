@@ -135,7 +135,9 @@ describe("renderCampaign", () => {
       brokerId: "mm",
       links: LINKS,
     });
-    expect(withoutPixel.html).not.toContain("<img");
+    // The signature has pictures of its own; only the pixel is missing.
+    expect(withoutPixel.html).not.toContain("/e/o/");
+    expect(withoutPixel.html).not.toContain('width="1" height="1"');
   });
 
   it("appends the broker signature, since nobody is in Outlook to insert one", () => {
@@ -183,10 +185,10 @@ describe("images in a campaign body", () => {
   it("keeps the image inside the width of a phone screen", () => {
     // A fixed width is how an email ends up sideways-scrolling.
     const { html } = render(`![Logo](${IMG})`);
-    expect(html).toContain("max-width:100%");
+    expect(html).toContain("width:100%;max-width:600px");
     expect(html).toContain("height:auto");
     // Outlook reads the attribute, not the CSS.
-    expect(html).toContain('width="560"');
+    expect(html).toContain('width="600"');
   });
 
   it("does not click-wrap an image", () => {

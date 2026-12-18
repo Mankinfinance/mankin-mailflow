@@ -61,10 +61,10 @@ describe("the signature", () => {
     expect(html).toContain("Nathan Austin");
   });
 
-  it("shows a social profile without an icon as a text link, and leaves out one with no profile", () => {
+  it("uses the firm's icon for a profile with none of its own, and leaves out one with no profile", () => {
     const { html } = signatureFor("mm", { signature: full });
     expect(html).toContain('href="https://www.linkedin.com/company/mankin-finance"');
-    expect(html).toContain(">LinkedIn</a>");
+    expect(html).toContain("/brand/signature/linkedin.png");
     const none = signatureFor("mm", { signature: sig() }).html;
     expect(none).not.toContain("Instagram");
     expect(none).not.toContain("LinkedIn");
@@ -78,6 +78,13 @@ describe("the signature", () => {
   it("shows only badges that have an image", () => {
     const { html } = signatureFor("mm", { signature: full });
     expect(html).not.toContain("Left blank, so not shown");
+  });
+
+  it("falls back to the firm's badges and Michael's photo when Settings has none", () => {
+    const { html } = signatureFor("mm", { signature: sig({ awards: [] }) });
+    expect(html).toContain("/brand/signature/award-bankwest-2025.png");
+    expect(html).toContain("/brand/signature/michael-mankin.png");
+    expect(signatureFor("na", { signature: sig({ awards: [] }) }).html).not.toContain("michael-mankin.png");
   });
 
   it("uses the team role when no title is set", () => {

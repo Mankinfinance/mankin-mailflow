@@ -25,7 +25,7 @@ import type { AudienceFilter, AudienceMember } from "./types";
 
 /** Merge values every recipient carries, whatever dataset they came
  *  from — so a body written against {{first_name}} works for both. */
-function baseFields(brokerId: string): Record<string, string> {
+export function baseFields(brokerId: string): Record<string, string> {
   const broker = teamMember(brokerId);
   return {
     broker_name: broker.name,
