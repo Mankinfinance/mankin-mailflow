@@ -26,6 +26,8 @@ export interface CampaignReportProps {
    * they explain, above the list of what failed to send.
    */
   insights?: React.ReactNode;
+  /** Progress, insights and the funnel, straight under the counts. */
+  summary?: React.ReactNode;
   problems: CampaignRecipientRow[];
   /** Null while a send is still draining. */
   hoursSinceSend: number | null;
@@ -41,6 +43,7 @@ export function CampaignReport({
   curve,
   links,
   insights,
+  summary,
   problems,
   hoursSinceSend,
 }: CampaignReportProps) {
@@ -103,11 +106,12 @@ export function CampaignReport({
         </StatGrid>
       </Card>
 
-      {stats.pending > 0 && (
-        <p className="text-[12px] text-ink-mute">
-          {stats.pending} still queued. Mailflow sends the next batch every 5 minutes.
-        </p>
-      )}
+      {summary ??
+        (stats.pending > 0 && (
+          <p className="text-[12px] text-ink-mute">
+            {stats.pending} still queued. Mailflow sends the next batch every 5 minutes.
+          </p>
+        ))}
 
       {curve.length > 1 && (
         <Card>

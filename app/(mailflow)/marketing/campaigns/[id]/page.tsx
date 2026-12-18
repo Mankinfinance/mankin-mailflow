@@ -13,7 +13,28 @@ import { ExportCsvLink } from "@/components/mailflow/ExportCsvLink";
 import { ClickMap } from "@/components/mailflow/ClickMap";
 import { DomainBreakdown } from "@/components/mailflow/DomainBreakdown";
 import { buildClickMap } from "@/lib/campaigns/click-map";
-import { buildDomainBreakdown } from "@/lib/campaigns/domains";
+import { buildDomainBreakdown, describeOutlier } from "@/lib/campaigns/domains";
+import { bestPerformingLink } from "@/lib/campaigns/click-map";
+import {
+  buildComparison,
+  buildFunnel,
+  buildHourOfDay,
+  buildInsights,
+  buildLenderSegments,
+  buildOpenDelay,
+  buildProgress,
+  buildSourceSegments,
+  type PastCampaign,
+} from "@/lib/campaigns/report";
+import {
+  ComparisonCard,
+  FunnelChart,
+  HourChart,
+  InsightList,
+  OpenDelayChart,
+  SegmentTable,
+  SendProgress,
+} from "@/components/mailflow/CampaignInsights";
 import {
   bestSendHour,
   buildSendTimeModelFromClicks,
@@ -204,6 +225,40 @@ export default async function MarketingCampaignPage({
     ? (Date.now() - campaign.startedAt.getTime()) / 3_600_000
     : null;
 
+  /* The report beyond the counts: progress, the funnel, timing, who
+     responded, how it compares, and what to make of it. */
+  const progress = buildProgress({ recipients, batchSize: settings.batchSize });
+  const funnel = buildFunnel(recipients);
+  const delay = buildOpenDelay(recipients);
+  const hours = buildHourOfDay(recipients);
+  const sources = buildSourceSegments(recipients);
+  const lenders = buildLenderSegments(recipients);
+  const past: PastCampaign[] = await Promise.all(
+    (await repos().campaign.list({ statuses: ["sent", "sending"] }))
+      .filter((c) => c.id !== campaign.id && c.startedAt && (!campaign.startedAt || c.startedAt < campaign.startedAt))
+      .sort((a, b) => (b.startedAt?.getTime() ?? 0) - (a.startedAt?.getTime() ?? 0))
+      .slice(0, 12)
+      .map(async (c) => {
+        const s = await repos().campaign.stats(c.id);
+        return { id: c.id, name: c.name, startedAt: c.startedAt, sent: s.sent, opened: s.opened, clicked: s.clicked, unsubscribed: s.unsubscribed };
+      }),
+  );
+  const comparison = buildComparison(funnel, past);
+  const lastSent = recipients.reduce<number>((m, r) => Math.max(m, r.sentAt?.getTime() ?? 0), 0);
+  const top = bestPerformingLink(clickMap);
+  const insightList = buildInsights({
+    progress,
+    funnel,
+    delay,
+    hours,
+    comparison,
+    sources,
+    lenders,
+    topLink: top ? { label: top.label, clicks: top.clicks, share: top.shareOfClicks } : null,
+    hoursSinceLastSend: progress.done && lastSent ? (Date.now() - lastSent) / 3_600_000 : null,
+    providerNote: describeOutlier(domains),
+  });
+
   const sentLine = campaign.startedAt
     ? `Sent ${campaign.startedAt.toLocaleString("en-AU", {
         weekday: "long",
@@ -229,9 +284,33 @@ export default async function MarketingCampaignPage({
         links={links}
         problems={problems}
         hoursSinceSend={hoursSinceSend}
+        summary={
+          <>
+            <SendProgress progress={progress} />
+            <InsightList insights={insightList} />
+            <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2 [&>*]:min-w-0">
+              <FunnelChart funnel={funnel} />
+              <ComparisonCard comparison={comparison} />
+            </div>
+          </>
+        }
         insights={
           <>
+            <HourChart hours={hours} />
+            <OpenDelayChart delay={delay} />
             <ClickMap map={clickMap} delivered={stats.sent} />
+            <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2 [&>*]:min-w-0">
+              <SegmentTable
+                title="Who responded"
+                note="By where the client came from. Rates show once a group has 20 or more."
+                rows={sources}
+              />
+              <SegmentTable
+                title="By lender"
+                note="Clients grouped by their current lender."
+                rows={lenders}
+              />
+            </div>
             <DomainBreakdown breakdown={domains} />
           </>
         }
