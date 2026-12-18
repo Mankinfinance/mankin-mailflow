@@ -170,6 +170,20 @@ export function claimPendingSql(campaignId: string, limit: number, staleBefore: 
   `;
 }
 
+/**
+ * Whether an id can be a uuid key at all.
+ *
+ * Ids reach these lookups from URLs and form posts (a form link, a
+ * landing page an enquiry claims to come from), and Postgres rejects a
+ * malformed uuid with an error rather than finding nothing. Checked
+ * first, a mangled link is "not found", not a crash, and an enquiry
+ * carrying one is still recorded.
+ */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function isUuid(id: string): boolean {
+  return UUID_RE.test(id);
+}
+
 function isMissingRelation(err: unknown): boolean {
   if (!err || typeof err !== "object") return false;
   const e = err as { code?: string; cause?: { code?: string } };
@@ -403,6 +417,16 @@ export interface CampaignStats {
   unsubscribed: number;
 }
 
+export interface SendActivity {
+  /** Still waiting to go, including any batch in flight. */
+  waiting: number;
+  lastSentAt: Date | null;
+  sentSince: number;
+  /** Failed sends claimed since then. A failed row has no sent time,
+   *  so its claim time stands in for when it was tried. */
+  failedSince: number;
+}
+
 export interface CampaignRepo {
   create(row: NewCampaignRow): Promise<CampaignRow>;
   update(id: string, patch: Partial<NewCampaignRow>): Promise<void>;
@@ -464,6 +488,8 @@ export interface CampaignRepo {
     email: string,
   ): Promise<CampaignRecipientRow | null>;
   stats(campaignId: string): Promise<CampaignStats>;
+  /** What a sending campaign has done lately, for the stall watch. */
+  sendActivity(campaignId: string, since: Date): Promise<SendActivity>;
   /** Count one click on one URL. Idempotent upsert on (campaign, url). */
   recordLinkClick(campaignId: string, url: string): Promise<void>;
   /** Per-URL click totals, most-clicked first. */
@@ -1915,6 +1941,7 @@ function realRepos(): RepoBundle {
           .where(eq(campaigns.id, id));
       },
       async get(id) {
+        if (!isUuid(id)) return null;
         const db = getDb();
         try {
           const [row] = await db
@@ -1986,9 +2013,11 @@ function realRepos(): RepoBundle {
           // onConflictDoNothing covers the (campaign, email) unique index:
           // the audience resolver already dedupes, this is the backstop
           // that keeps a double-click from mailing anyone twice.
+          /* Every row belongs to this campaign, whatever the caller put
+             in it, as the in-memory repo has always done. */
           const inserted = await db
             .insert(campaignRecipients)
-            .values(rows)
+            .values(rows.map((r) => ({ ...r, campaignId })))
             .onConflictDoNothing()
             .returning({ id: campaignRecipients.id });
           return inserted.length;
@@ -2224,6 +2253,25 @@ function realRepos(): RepoBundle {
           return emptyCampaignStats();
         }
       },
+      async sendActivity(campaignId, since) {
+        const db = getDb();
+        const r = campaignRecipients;
+        const [row] = await db
+          .select({
+            waiting: sql<number>`count(*) filter (where ${r.status} in ('pending', 'sending'))::int`,
+            lastSentAt: sql<string | null>`max(${r.sentAt})`,
+            sentSince: sql<number>`count(*) filter (where ${and(eq(r.status, "sent"), gte(r.sentAt, since))})::int`,
+            failedSince: sql<number>`count(*) filter (where ${and(eq(r.status, "failed"), gte(r.claimedAt, since))})::int`,
+          })
+          .from(r)
+          .where(eq(r.campaignId, campaignId));
+        return {
+          waiting: row?.waiting ?? 0,
+          lastSentAt: row?.lastSentAt ? new Date(row.lastSentAt) : null,
+          sentSince: row?.sentSince ?? 0,
+          failedSince: row?.failedSince ?? 0,
+        };
+      },
       async recordLinkClick(campaignId, url) {
         const db = getDb();
         const bump = () =>
@@ -2390,6 +2438,7 @@ function realRepos(): RepoBundle {
           .where(eq(automations.id, id));
       },
       async get(id) {
+        if (!isUuid(id)) return null;
         const db = getDb();
         try {
           const [row] = await db.select().from(automations).where(eq(automations.id, id)).limit(1);
@@ -2676,6 +2725,7 @@ function realRepos(): RepoBundle {
           .where(eq(forms.id, id));
       },
       async get(id) {
+        if (!isUuid(id)) return null;
         const db = getDb();
         try {
           const [row] = await db.select().from(forms).where(eq(forms.id, id)).limit(1);
@@ -2845,6 +2895,7 @@ function realRepos(): RepoBundle {
           .where(eq(landingPages.id, id));
       },
       async get(id) {
+        if (!isUuid(id)) return null;
         const db = getDb();
         try {
           const [row] = await db.select().from(landingPages).where(eq(landingPages.id, id)).limit(1);
@@ -2923,6 +2974,7 @@ function realRepos(): RepoBundle {
         }
       },
       async get(id) {
+        if (!isUuid(id)) return null;
         const db = getDb();
         try {
           const [row] = await db
@@ -3154,6 +3206,7 @@ function realRepos(): RepoBundle {
         }
       },
       async get(id) {
+        if (!isUuid(id)) return null;
         const db = getDb();
         try {
           const [row] = await db
@@ -3347,6 +3400,7 @@ function realRepos(): RepoBundle {
         return created;
       },
       async get(id) {
+        if (!isUuid(id)) return null;
         const db = getDb();
         try {
           const [row] = await db
@@ -3494,6 +3548,7 @@ function realRepos(): RepoBundle {
         }
       },
       async get(id) {
+        if (!isUuid(id)) return null;
         const db = getDb();
         try {
           const [row] = await db
@@ -4327,6 +4382,16 @@ function mockRepos(): RepoBundle {
           opened: rows.filter((r) => r.openedAt !== null).length,
           clicked: rows.filter((r) => r.clickedAt !== null).length,
           unsubscribed: rows.filter((r) => r.unsubscribedAt !== null).length,
+        };
+      },
+      async sendActivity(campaignId, since) {
+        const rows = Array.from(mockRecipientStore.values()).filter((r) => r.campaignId === campaignId);
+        const sent = rows.filter((r) => r.status === "sent" && r.sentAt);
+        return {
+          waiting: rows.filter((r) => r.status === "pending" || r.status === "sending").length,
+          lastSentAt: sent.reduce<Date | null>((m, r) => (!m || r.sentAt! > m ? r.sentAt! : m), null),
+          sentSince: sent.filter((r) => r.sentAt! >= since).length,
+          failedSince: rows.filter((r) => r.status === "failed" && r.claimedAt && r.claimedAt >= since).length,
         };
       },
       async recordLinkClick(campaignId, url) {

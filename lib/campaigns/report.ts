@@ -66,6 +66,9 @@ export interface Progress {
   minutesLeft: number | null;
   /** When the last batch should go, as an ISO string; null when done. */
   finishAt: string | null;
+  /** Minutes since the last email went out while some still wait; null
+   *  when nothing has gone yet or nothing is waiting. */
+  idleMinutes: number | null;
   done: boolean;
 }
 
@@ -92,6 +95,11 @@ export function buildProgress(args: {
       pending > 0
         ? new Date((args.now ?? new Date()).getTime() + Math.ceil(pending / batchSize) * minutesPerBatch * 60_000).toISOString()
         : null,
+    idleMinutes: (() => {
+      if (pending === 0) return null;
+      const last = args.recipients.reduce((m, r) => Math.max(m, r.sentAt?.getTime() ?? 0), 0);
+      return last ? Math.floor(((args.now ?? new Date()).getTime() - last) / 60_000) : null;
+    })(),
     done: pending === 0,
   };
 }

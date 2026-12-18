@@ -2,15 +2,17 @@ import { NextResponse } from "next/server";
 import { timingSafeEqualStr } from "@/lib/constant-time";
 import { auditLog } from "@/lib/audit";
 import { decideDueAbTests, dispatchDueCampaigns } from "@/lib/campaigns/send";
+import { findSendingStalls, watchAndAlert } from "@/lib/mailflow/stall-watch";
 
 /**
  * Campaign dispatch cron.
  *
- * Runs hourly (vercel.json) and sends one batch per due campaign — those
+ * Runs every 5 minutes (vercel.json) and sends one batch per due campaign — those
  * a broker has started, and those scheduled for a time that has passed.
  * A large back-book blast therefore goes out over several hours rather
  * than in one burst, which is what keeps it inside Exchange Online's
- * per-mailbox send rate.
+ * per-mailbox send rate. Then the stall watch looks for anything that
+ * has stopped (lib/mailflow/stall-watch.ts).
  *
  * Gated on CRON_SECRET like the other crons, and excluded from the
  * Auth.js proxy by the api/cron/ matcher rule in proxy.ts.
@@ -30,7 +32,10 @@ export async function GET(req: Request) {
      comparison is against a secret. */
   {
     const auth = req.headers.get("authorization");
-    if (!cronSecret || !timingSafeEqualStr(auth ?? "", `Bearer ${cronSecret}`)) {
+    if (
+      !cronSecret ||
+      !timingSafeEqualStr(auth ?? "", `Bearer ${cronSecret}`)
+    ) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
   }
@@ -38,9 +43,16 @@ export async function GET(req: Request) {
   /* Decide before dispatching, so a test called this tick starts
      sending its holdback in the same tick rather than waiting for the
      next one. */
-  const decided = await decideDueAbTests();
-
-  const results = await dispatchDueCampaigns();
+  let decided: Awaited<ReturnType<typeof decideDueAbTests>> = [];
+  let results: Awaited<ReturnType<typeof dispatchDueCampaigns>> = [];
+  try {
+    decided = await decideDueAbTests();
+    results = await dispatchDueCampaigns();
+  } finally {
+    /* After sending, and even if sending threw: is anything stuck?
+       Campaigns, sequences, and the sequence cron itself. */
+    await watchAndAlert(() => findSendingStalls());
+  }
 
   const totals = results.reduce(
     (acc, r) => ({

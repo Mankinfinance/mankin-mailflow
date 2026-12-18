@@ -2,11 +2,15 @@ import { NextResponse } from "next/server";
 import { timingSafeEqualStr } from "@/lib/constant-time";
 import { auditLog } from "@/lib/audit";
 import { tickAutomations } from "@/lib/automations/runner";
+import {
+  findCampaignCronStall,
+  watchAndAlert,
+} from "@/lib/mailflow/stall-watch";
 
 /**
  * Automation tick.
  *
- * Runs hourly: enrols contacts whose trigger fired, then advances every
+ * Runs every 15 minutes (vercel.json): enrols contacts whose trigger fired, then advances every
  * run whose wait has expired. Hourly rather than daily because a
  * sequence's steps are measured in days but its transitions are not —
  * a contact who opens at 9am should reach the next step that morning,
@@ -27,12 +31,22 @@ export async function GET(req: Request) {
      comparison is against a secret. */
   {
     const auth = req.headers.get("authorization");
-    if (!cronSecret || !timingSafeEqualStr(auth ?? "", `Bearer ${cronSecret}`)) {
+    if (
+      !cronSecret ||
+      !timingSafeEqualStr(auth ?? "", `Bearer ${cronSecret}`)
+    ) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
   }
 
-  const result = await tickAutomations();
+  let result: Awaited<ReturnType<typeof tickAutomations>>;
+  try {
+    result = await tickAutomations();
+  } finally {
+    /* The campaign cron can't report itself if it stops, so this one
+       watches it. */
+    await watchAndAlert(() => findCampaignCronStall());
+  }
 
   await auditLog({
     actor: { type: "system" },

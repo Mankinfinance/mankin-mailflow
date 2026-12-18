@@ -89,6 +89,24 @@ export function SendProgress({ progress }: { progress: Progress }) {
         keeps your mailbox inside Microsoft 365&rsquo;s limit and reads as
         normal mail to Gmail and Outlook.
       </p>
+      {progress.idleMinutes !== null && progress.idleMinutes >= 15 && (
+        <p
+          className="mt-2.5 flex items-start gap-2 rounded-md px-2.5 py-2 text-[12px] leading-relaxed"
+          style={{
+            backgroundColor: "var(--color-warn-soft)",
+            color: "var(--color-warn-ink)",
+          }}
+          role="alert"
+        >
+          <TriangleAlert size={14} className="mt-0.5 shrink-0" />
+          <span>
+            Nothing has gone out for {progress.idleMinutes} minutes, though a
+            batch should go every {progress.minutesPerBatch}. Mailflow emails
+            the admins when this happens. Nobody will get it twice: the waiting
+            emails go out once sending resumes.
+          </span>
+        </p>
+      )}
     </Card>
   );
 }

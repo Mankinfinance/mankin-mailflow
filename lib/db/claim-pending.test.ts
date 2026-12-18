@@ -12,3 +12,12 @@ describe("claimPendingSql", () => {
     expect(q.sql).toContain("::timestamptz");
   });
 });
+
+describe("isUuid", () => {
+  it("lets a lookup by a mangled id be 'not found' instead of a database error", async () => {
+    const { isUuid } = await import("./repos");
+    expect(isUuid("6f1c2a3e-58b8-46cd-8cc3-4dc965a8a8c4")).toBe(true);
+    expect(isUuid("page-does-not-exist")).toBe(false);
+    expect(isUuid("")).toBe(false);
+  });
+});
