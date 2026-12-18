@@ -143,6 +143,33 @@ function parseDeal(row: DealRow): Deal | null {
  *  (Postgres error code 42P01). Hit when MOCK_DB=false but
  *  pnpm db:migrate hasn't run yet. We swallow these in the deal repo
  *  so the dashboard still renders (empty) instead of crashing. */
+/**
+ * The statement that claims a campaign's next batch.
+ *
+ * The cut-off goes in as an ISO string cast to timestamptz, never as a
+ * Date: drizzle's postgres-js driver can't serialise a Date inside a
+ * raw sql`` template and throws before the statement runs. A Date here
+ * once stopped every campaign from sending a single email.
+ */
+export function claimPendingSql(campaignId: string, limit: number, staleBefore: Date) {
+  return sql`
+    UPDATE "campaign_recipients"
+       SET "status" = 'sending', "claimed_at" = now()
+     WHERE "id" IN (
+           SELECT "id"
+             FROM "campaign_recipients"
+            WHERE "campaign_id" = ${campaignId}
+              AND ("status" = 'pending'
+                   OR ("status" = 'sending'
+                       AND "claimed_at" < ${staleBefore.toISOString()}::timestamptz))
+            ORDER BY "email"
+            LIMIT ${limit}
+              FOR UPDATE SKIP LOCKED
+           )
+    RETURNING "id"
+  `;
+}
+
 function isMissingRelation(err: unknown): boolean {
   if (!err || typeof err !== "object") return false;
   const e = err as { code?: string; cause?: { code?: string } };
@@ -2071,23 +2098,9 @@ function realRepos(): RepoBundle {
              Raw SQL because drizzle's query builder has no way to
              express a locking sub-select, and this is precisely the
              kind of statement that must not be approximated. */
-          const staleBefore = new Date(Date.now() - staleAfterMs);
-          const rows = await db.execute(sql`
-            UPDATE "campaign_recipients"
-               SET "status" = 'sending', "claimed_at" = now()
-             WHERE "id" IN (
-                   SELECT "id"
-                     FROM "campaign_recipients"
-                    WHERE "campaign_id" = ${campaignId}
-                      AND ("status" = 'pending'
-                           OR ("status" = 'sending'
-                               AND "claimed_at" < ${staleBefore}))
-                    ORDER BY "email"
-                    LIMIT ${limit}
-                      FOR UPDATE SKIP LOCKED
-                   )
-            RETURNING "id"
-          `);
+          const rows = await db.execute(
+            claimPendingSql(campaignId, limit, new Date(Date.now() - staleAfterMs)),
+          );
 
           const ids = (rows as unknown as { id: string }[]).map((r) => r.id);
           if (ids.length === 0) return [];

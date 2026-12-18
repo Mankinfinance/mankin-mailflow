@@ -105,7 +105,7 @@ export function CampaignReport({
 
       {stats.pending > 0 && (
         <p className="text-[12px] text-ink-mute">
-          {stats.pending} still queued — the hourly job works through the rest.
+          {stats.pending} still queued. Mailflow sends the next batch every 5 minutes.
         </p>
       )}
 

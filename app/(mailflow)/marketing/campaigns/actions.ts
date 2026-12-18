@@ -711,9 +711,9 @@ async function launchCampaign(
 
   if (!scheduled) {
     // Send a small first batch straight away so the broker sees movement
-    // rather than waiting up to an hour for the cron's first pass. Kept
+    // rather than waiting up to 5 minutes for the cron's first pass. Kept
     // short deliberately: a server action has a far tighter budget than
-    // the cron, and the rest of the queue drains hourly anyway.
+    // the cron, and the cron drains the rest every 5 minutes.
     const fresh = await repos().campaign.get(campaign.id);
     if (fresh) {
       try {
