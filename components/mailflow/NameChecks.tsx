@@ -15,7 +15,7 @@ import type { AudiencePreview } from "@/app/(mailflow)/marketing/campaigns/actio
  *
  * "Fix" means the email will say "Hi there", because the record has no
  * usable first name. "Check" means we'll use a name that may not be
- * their first name: one name on file, or an odd spelling. Neither
+ * their first name: one name on file. Neither
  * blocks sending; the list exists so a bad record is found here
  * rather than by the client.
  */

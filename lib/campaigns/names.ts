@@ -170,8 +170,5 @@ export function nameIssue(raw: string | null | undefined, greeting: string): Nam
   if (name && !/[\s,]/.test(name)) {
     return { severity: "check", reason: "Only one name on file: check it's their first name, not their surname" };
   }
-  if (/(aa|ii|uu)$/i.test(greeting)) {
-    return { severity: "check", reason: "An unusual spelling: check for a typo" };
-  }
   return null;
 }

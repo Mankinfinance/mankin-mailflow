@@ -102,9 +102,9 @@ describe("nameIssue", () => {
     expect(issue("Mrs Smith")?.reason).toBe("A title and surname only");
     expect(issue("Sarah & TBC")?.reason).toBe("One person in a couple has no usable name");
   });
-  it("asks to check a lone name or an odd spelling", () => {
+  it("asks to check a lone name, and leaves unfamiliar spellings alone", () => {
     expect(issue("Lowe")?.severity).toBe("check");
-    expect(issue("Aebaa Khan")?.reason).toBe("An unusual spelling: check for a typo");
+    expect(issue("Aebaa Almaade")).toBeNull();
   });
   it("passes ordinary names", () => {
     expect(issue("Sarah Chen")).toBeNull();
