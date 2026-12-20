@@ -50,79 +50,131 @@ interface GraphMessage {
 }
 
 /**
- * Recent non-delivery reports in one mailbox.
+ * The folders replies, bounces and unsubscribe requests land in.
  *
- * Filtered server-side on received date so we page through days rather
- * than the whole mailbox, then narrowed to daemon senders in code —
- * Graph's $filter cannot express "sender starts with postmaster or
- * mailer-daemon" without a $search, and $search disables $filter on the
- * same query.
+ * Not the whole mailbox: /messages covers every folder, Sent Items
+ * included, and the day a campaign goes out that's a thousand copies of
+ * it, newest first, burying the replies the readers are looking for.
+ * Junk is read too, because a one-line "unsubscribe" is exactly what
+ * a spam filter files there, and the law still says to honour it.
+ */
+export const READ_FOLDERS = ["inbox", "junkemail"] as const;
+
+/** Most messages examined per folder in one pass. */
+export const MAX_PER_FOLDER = 3000;
+
+function toMessage(m: GraphMessage): MailboxMessage {
+  return {
+    id: m.id ?? "",
+    from: m.from?.emailAddress?.address ?? "",
+    subject: m.subject ?? "",
+    body: m.body?.content ?? m.bodyPreview ?? "",
+    receivedAt: m.receivedDateTime ? new Date(m.receivedDateTime) : new Date(),
+  };
+}
+
+/** Follow Graph's pages from `first` until `limit` or the end. */
+async function readPages(
+  token: string,
+  first: string,
+  limit: number,
+  keep: (m: MailboxMessage) => boolean = () => true,
+): Promise<{
+  messages: MailboxMessage[];
+  status: number | null;
+  error: string;
+}> {
+  const out: MailboxMessage[] = [];
+  let url: string | null = first;
+  while (url && out.length < limit) {
+    const resp: Response = await fetch(url, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        // Plain text bodies: the parsers read text, not markup.
+        Prefer: 'outlook.body-content-type="text"',
+      },
+    });
+    if (!resp.ok) {
+      const text = await resp.text().catch(() => "");
+      return { messages: out, status: resp.status, error: text.slice(0, 300) };
+    }
+    const data = (await resp.json().catch(() => ({}))) as {
+      value?: GraphMessage[];
+      "@odata.nextLink"?: string;
+    };
+    for (const m of data.value ?? []) {
+      const msg = toMessage(m);
+      if (keep(msg)) out.push(msg);
+    }
+    url = data["@odata.nextLink"] ?? null;
+  }
+  return { messages: out.slice(0, limit), status: null, error: "" };
+}
+
+async function appToken(): Promise<string> {
+  try {
+    return await getGraphAppToken();
+  } catch (err) {
+    throw new OutlookReadError(
+      err instanceof Error ? err.message : String(err),
+    );
+  }
+}
+
+function folderUrl(mailbox: string, folder: string): string {
+  return `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(mailbox)}/mailFolders/${folder}/messages`;
+}
+
+const SELECT = "$select=id,subject,receivedDateTime,from,bodyPreview,body";
+
+/**
+ * Everything received in one mailbox's Inbox and Junk since a moment,
+ * newest first, a page at a time (up to MAX_PER_FOLDER per folder).
+ * Filtered on the server by date, and read by the callers for bounces
+ * and unsubscribe requests only.
  */
 export async function listRecentMessages(args: {
   /** Mailbox to read, e.g. the broker a campaign sent as. */
   mailbox: string;
   /** How far back to look. */
   since: Date;
-  /** Cap on messages examined, so a noisy inbox can't stall the cron. */
+  /** Cap per folder, so a very noisy inbox can't stall the cron. */
   limit?: number;
 }): Promise<MailboxMessage[]> {
   if (process.env.MOCK_OUTLOOK_SEND === "true") {
     console.log("[outlook-read mock] would scan", args.mailbox);
     return [];
   }
-
-  let token: string;
-  try {
-    token = await getGraphAppToken();
-  } catch (err) {
-    throw new OutlookReadError(
-      err instanceof Error ? err.message : String(err),
-    );
+  const token = await appToken();
+  const limit = Math.min(args.limit ?? MAX_PER_FOLDER, MAX_PER_FOLDER);
+  const filter = encodeURIComponent(
+    `receivedDateTime ge ${args.since.toISOString()}`,
+  );
+  const out: MailboxMessage[] = [];
+  for (const folder of READ_FOLDERS) {
+    const first =
+      `${folderUrl(args.mailbox, folder)}?$filter=${filter}&${SELECT}` +
+      `&$top=100&$orderby=receivedDateTime desc`;
+    const page = await readPages(token, first, limit);
+    if (page.status !== null) {
+      throw new OutlookReadError(
+        `Graph ${folder} in ${args.mailbox} returned ${page.status}: ${page.error}`,
+        { status: page.status },
+      );
+    }
+    out.push(...page.messages);
   }
-
-  const limit = Math.min(args.limit ?? 200, 500);
-  const filter = `receivedDateTime ge ${args.since.toISOString()}`;
-  const url =
-    `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(args.mailbox)}/messages` +
-    `?$filter=${encodeURIComponent(filter)}` +
-    `&$select=id,subject,receivedDateTime,from,bodyPreview,body` +
-    `&$top=${limit}&$orderby=receivedDateTime desc`;
-
-  const resp = await fetch(url, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-      // Ask for text bodies: the parser works on plain text, and an HTML
-      // NDR wrapped in markup is harder to read a status code out of.
-      Prefer: 'outlook.body-content-type="text"',
-    },
-  });
-
-  if (!resp.ok) {
-    const text = await resp.text().catch(() => "");
-    throw new OutlookReadError(
-      `Graph /users/${args.mailbox}/messages returned ${resp.status}: ${text.slice(0, 300)}`,
-      { status: resp.status },
-    );
-  }
-
-  const data = (await resp.json().catch(() => ({}))) as { value?: GraphMessage[] };
-  return (data.value ?? []).map((m) => ({
-    id: m.id ?? "",
-    from: m.from?.emailAddress?.address ?? "",
-    subject: m.subject ?? "",
-    body: m.body?.content ?? m.bodyPreview ?? "",
-    receivedAt: m.receivedDateTime ? new Date(m.receivedDateTime) : new Date(),
-  }));
+  return out;
 }
 
 /** Kept under its old name for the bounce reader. */
 export const listRecentBounceMessages = listRecentMessages;
 
 /**
- * Messages in one mailbox whose subject contains some words, newest
- * first, up to `limit` (paged). Used to find replies to a campaign
- * without reading the rest of the broker's mail: Graph's search narrows
- * on the server, and the caller still checks each one belongs.
+ * Messages in one mailbox's Inbox and Junk whose subject contains some
+ * words, since a moment. Used to find replies to a campaign without
+ * reading the rest of the broker's mail: Graph's search narrows on the
+ * server, and the caller still checks each one belongs.
  *
  * Search can't be combined with a date filter, so `since` is applied
  * here. If Graph rejects the search, this falls back to the date filter
@@ -133,57 +185,42 @@ export async function searchMessagesBySubject(args: {
   /** Plain words from the subject, no quotes or punctuation needed. */
   words: string;
   since: Date;
+  /** Cap per folder. */
   limit?: number;
 }): Promise<MailboxMessage[]> {
   if (process.env.MOCK_OUTLOOK_SEND === "true") {
     console.log("[outlook-read mock] would search", args.mailbox, args.words);
     return [];
   }
-  let token: string;
-  try {
-    token = await getGraphAppToken();
-  } catch (err) {
-    throw new OutlookReadError(err instanceof Error ? err.message : String(err));
-  }
-
-  const limit = Math.min(args.limit ?? 500, 1000);
+  const token = await appToken();
+  const limit = Math.min(args.limit ?? MAX_PER_FOLDER, MAX_PER_FOLDER);
   const phrase = args.words.replace(/["\\]/g, " ").replace(/\s+/g, " ").trim();
-  let url: string | null =
-    `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(args.mailbox)}/messages` +
-    `?$search=${encodeURIComponent(`"subject:${phrase}"`)}` +
-    `&$select=id,subject,receivedDateTime,from,bodyPreview,body&$top=100`;
   const out: MailboxMessage[] = [];
-  while (url && out.length < limit) {
-    const resp: Response = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}`, Prefer: 'outlook.body-content-type="text"' },
-    });
-    if (!resp.ok) {
-      const text = await resp.text().catch(() => "");
-      if (resp.status === 400 && out.length === 0) {
-        // The search syntax was refused: read by date instead.
-        return listRecentMessages({ mailbox: args.mailbox, since: args.since, limit: 500 });
-      }
-      throw new OutlookReadError(
-        `Graph search in ${args.mailbox} returned ${resp.status}: ${text.slice(0, 300)}`,
-        { status: resp.status },
-      );
-    }
-    const data = (await resp.json().catch(() => ({}))) as {
-      value?: GraphMessage[];
-      "@odata.nextLink"?: string;
-    };
-    for (const m of data.value ?? []) {
-      const receivedAt = m.receivedDateTime ? new Date(m.receivedDateTime) : new Date();
-      if (receivedAt < args.since) continue;
-      out.push({
-        id: m.id ?? "",
-        from: m.from?.emailAddress?.address ?? "",
-        subject: m.subject ?? "",
-        body: m.body?.content ?? m.bodyPreview ?? "",
-        receivedAt,
+  for (const folder of READ_FOLDERS) {
+    const first =
+      `${folderUrl(args.mailbox, folder)}?$search=${encodeURIComponent(`"subject:${phrase}"`)}` +
+      `&${SELECT}&$top=100`;
+    const page = await readPages(
+      token,
+      first,
+      limit,
+      (m) => m.receivedAt >= args.since,
+    );
+    if (page.status === 400 && page.messages.length === 0) {
+      // The search syntax was refused: read the folders by date instead.
+      return listRecentMessages({
+        mailbox: args.mailbox,
+        since: args.since,
+        limit,
       });
     }
-    url = data["@odata.nextLink"] ?? null;
+    if (page.status !== null) {
+      throw new OutlookReadError(
+        `Graph search in ${args.mailbox} ${folder} returned ${page.status}: ${page.error}`,
+        { status: page.status },
+      );
+    }
+    out.push(...page.messages);
   }
   return out;
 }

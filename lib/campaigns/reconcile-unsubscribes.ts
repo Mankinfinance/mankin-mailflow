@@ -25,8 +25,10 @@ import {
  * suppressed, so a broker forwarding or testing can't opt themselves out.
  */
 
-/** Hourly runs; two days covers a missed run or two. */
-const LOOKBACK_DAYS = 2;
+/** Hourly runs. Four days covers a missed run or a long weekend, and an
+ *  already-suppressed sender is skipped, so reading a day twice costs
+ *  nothing. (Was two, when the reader also stopped at 200 messages.) */
+const LOOKBACK_DAYS = 4;
 
 export interface UnsubscribeMailResult {
   /** Mailboxes read. */
