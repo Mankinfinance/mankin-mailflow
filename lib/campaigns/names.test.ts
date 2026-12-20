@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkedGreeting, dealGreetingName, greetingName, NO_NAME, tidyCase } from "./names";
+import { checkedGreeting, dealGreetingName, greetingName, nameIssue, NO_NAME, tidyCase } from "./names";
 
 describe("greetingName", () => {
   it.each([
@@ -89,5 +89,26 @@ describe("dealGreetingName", () => {
   it("falls back to the deal's name", () => {
     expect(dealGreetingName({ name: "Chen, Sarah", applicants: [] })).toBe("Sarah");
     expect(dealGreetingName({ name: "", applicants: [{ name: "" }] })).toBe(NO_NAME);
+  });
+});
+
+describe("nameIssue", () => {
+  const issue = (raw: string) => nameIssue(raw, greetingName(raw));
+  it("says why someone will get Hi there", () => {
+    expect(issue("Kadija and B520:b559")).toEqual({ severity: "fix", reason: "A code or symbols in the name" });
+    expect(issue("Euroka Projects Pty Ltd")?.reason).toBe("A company, trust or fund name");
+    expect(issue("sarah@example.com")?.reason).toBe("An email address where the name should be");
+    expect(issue("")?.reason).toBe("No name on file");
+    expect(issue("Mrs Smith")?.reason).toBe("A title and surname only");
+    expect(issue("Sarah & TBC")?.reason).toBe("One person in a couple has no usable name");
+  });
+  it("asks to check a lone name or an odd spelling", () => {
+    expect(issue("Lowe")?.severity).toBe("check");
+    expect(issue("Aebaa Khan")?.reason).toBe("An unusual spelling: check for a typo");
+  });
+  it("passes ordinary names", () => {
+    expect(issue("Sarah Chen")).toBeNull();
+    expect(issue("Chen, Sarah")).toBeNull();
+    expect(issue("Sarah & Tom Reilly")).toBeNull();
   });
 });

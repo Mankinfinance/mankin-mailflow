@@ -253,6 +253,13 @@
       "when": 1797284681993,
       "tag": "0035_approvals",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797730615010,
+      "tag": "0036_campaign_replies",
+      "breakpoints": true
     }
   ]
 }

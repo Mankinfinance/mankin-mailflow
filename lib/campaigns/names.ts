@@ -137,3 +137,41 @@ export function dealGreetingName(deal: {
   }
   return greetingName(deal.name);
 }
+
+/* ---------------------------------------------------------------- */
+/* Names to check before sending                                     */
+/* ---------------------------------------------------------------- */
+
+export interface NameIssue {
+  /** "fix": they'll get "Hi there". "check": a name we'll use but
+   *  that may not be their first name. */
+  severity: "fix" | "check";
+  reason: string;
+}
+
+/**
+ * What, if anything, is wrong with the name a recipient will be
+ * greeted by: raw is the name on their record, greeting what
+ * greetingName made of it.
+ */
+export function nameIssue(raw: string | null | undefined, greeting: string): NameIssue | null {
+  const name = (raw ?? "").trim();
+  if (greeting === NO_NAME) {
+    let reason = "No usable first name";
+    if (!name) reason = "No name on file";
+    else if (name.includes("@")) reason = "An email address where the name should be";
+    else if (ENTITY.test(name)) reason = "A company, trust or fund name";
+    else if (/\d|[:#_=<>{}[\]|\\]/.test(name)) reason = "A code or symbols in the name";
+    else if (/\s+(?:and)\s+|&|\+|\//i.test(name)) reason = "One person in a couple has no usable name";
+    else if (/^(mr|mrs|ms|miss|dr)\.?\s+\S+$/i.test(name)) reason = "A title and surname only";
+    else if (PLACEHOLDERS.has(name.toLowerCase())) reason = "A placeholder, not a name";
+    return { severity: "fix", reason };
+  }
+  if (name && !/[\s,]/.test(name)) {
+    return { severity: "check", reason: "Only one name on file: check it's their first name, not their surname" };
+  }
+  if (/(aa|ii|uu)$/i.test(greeting)) {
+    return { severity: "check", reason: "An unusual spelling: check for a typo" };
+  }
+  return null;
+}

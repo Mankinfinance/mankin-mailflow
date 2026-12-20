@@ -36,6 +36,9 @@ export interface ReportRecipient {
   openedAt: Date | null;
   clickedAt: Date | null;
   unsubscribedAt: Date | null;
+  /** From the hourly reply pass; absent in older data. */
+  repliedAt?: Date | null;
+  replySnippet?: string | null;
 }
 
 export interface PastCampaign {
@@ -116,6 +119,8 @@ export interface Funnel {
   /** Opened, less those, or anyone who clicked (a click is a person). */
   humanOpened: number;
   clicked: number;
+  /** Wrote back (automatic replies don't count). */
+  replied: number;
   unsubscribed: number;
   openRate: number | null;
   humanOpenRate: number | null;
@@ -130,16 +135,19 @@ function rate(part: number, whole: number): number | null {
 }
 
 function isAutoOpen(r: ReportRecipient): boolean {
-  if (!r.openedAt || !r.sentAt || r.clickedAt) return false;
+  if (!r.openedAt || !r.sentAt || r.clickedAt || r.repliedAt) return false;
   return (r.openedAt.getTime() - r.sentAt.getTime()) / 1000 <= AUTO_OPEN_SECONDS;
 }
 
 export function buildFunnel(recipients: ReportRecipient[]): Funnel {
   const sent = recipients.filter((r) => r.status === "sent");
-  const opened = sent.filter((r) => r.openedAt || r.clickedAt).length;
+  /* A click or a reply means they read it, even if the open went
+     unrecorded (images off). */
+  const opened = sent.filter((r) => r.openedAt || r.clickedAt || r.repliedAt).length;
   const autoOpened = sent.filter(isAutoOpen).length;
   const clicked = sent.filter((r) => r.clickedAt).length;
   const unsubscribed = sent.filter((r) => r.unsubscribedAt).length;
+  const replied = sent.filter((r) => r.repliedAt).length;
   const humanOpened = opened - autoOpened;
   return {
     delivered: sent.length,
@@ -147,6 +155,7 @@ export function buildFunnel(recipients: ReportRecipient[]): Funnel {
     autoOpened,
     humanOpened,
     clicked,
+    replied,
     unsubscribed,
     openRate: rate(opened, sent.length),
     humanOpenRate: rate(humanOpened, sent.length),
@@ -373,6 +382,9 @@ export function buildInsights(args: {
   hoursSinceLastSend: number | null;
   /** The provider line from describeOutlier, when there is one. */
   providerNote: string | null;
+  /** Whether the hourly pass can read replies: false when Microsoft 365
+   *  hasn't granted Mail.Read; null when it hasn't run yet. */
+  canReadReplies?: boolean | null;
 }): Insight[] {
   const { progress, funnel, delay, hours, comparison, sources, lenders, topLink } = args;
   const out: Insight[] = [];
@@ -400,6 +412,28 @@ export function buildInsights(args: {
       detail:
         `The last email went out ${Math.max(1, Math.round(args.hoursSinceLastSend))} hours ago. Most opens and clicks ` +
         `arrive within two days, so read these as a first look, not the result.`,
+    });
+  }
+
+  /* Replies first: few in number, and the people most worth a call. */
+  if (funnel.replied > 0) {
+    out.push({
+      id: "replies",
+      tone: "good",
+      title: `${funnel.replied.toLocaleString("en-AU")} ${funnel.replied === 1 ? "client" : "clients"} replied`,
+      detail:
+        `The surest sign an email landed. They're in "Replied" under From inbox to action, with the first words of each ` +
+        `reply. Anyone who asked to be removed has already gone on the do-not-market list.`,
+    });
+  }
+  if (args.canReadReplies === false) {
+    out.push({
+      id: "replies-blocked",
+      tone: "watch",
+      title: "Replies can't be read yet",
+      detail:
+        `Mailflow needs Microsoft 365's Mail.Read permission to count replies and to act on replies asking to be ` +
+        `removed. An admin grants it in Microsoft Entra, on Mailflow's app registration, alongside Mail.Send.`,
     });
   }
 
@@ -609,6 +643,9 @@ export interface ReportPerson {
   openedAt: string | null;
   clickedAt: string | null;
   unsubscribedAt: string | null;
+  repliedAt: string | null;
+  /** The first words of their reply. */
+  replySnippet: string | null;
   /** Opened within two minutes of delivery and never clicked. */
   autoOpen: boolean;
   /** Why it didn't send, or why they unsubscribed when they said. */
@@ -619,6 +656,7 @@ export const PEOPLE_FILTERS = [
   { id: "delivered", label: "Delivered" },
   { id: "opened", label: "Opened" },
   { id: "clicked", label: "Clicked" },
+  { id: "replied", label: "Replied" },
   { id: "unsubscribed", label: "Unsubscribed" },
   { id: "not-opened", label: "Didn't open" },
   { id: "opened-not-clicked", label: "Opened, didn't click" },
@@ -654,6 +692,8 @@ export function toReportPeople(
       openedAt: iso(r.openedAt),
       clickedAt: iso(r.clickedAt),
       unsubscribedAt: iso(r.unsubscribedAt),
+      repliedAt: iso(r.repliedAt ?? null),
+      replySnippet: r.replySnippet ?? null,
       autoOpen: isAutoOpen(r),
       note:
         r.status === "failed"
@@ -671,11 +711,12 @@ export function toReportPeople(
 
 export function filterPeople(people: ReportPerson[], filter: PeopleFilter): ReportPerson[] {
   const sent = (p: ReportPerson) => p.status === "sent";
-  const opened = (p: ReportPerson) => Boolean(p.openedAt || p.clickedAt);
+  const opened = (p: ReportPerson) => Boolean(p.openedAt || p.clickedAt || p.repliedAt);
   const pick: Record<PeopleFilter, (p: ReportPerson) => boolean> = {
     delivered: sent,
     opened: (p) => sent(p) && opened(p),
     clicked: (p) => sent(p) && Boolean(p.clickedAt),
+    replied: (p) => sent(p) && Boolean(p.repliedAt),
     unsubscribed: (p) => sent(p) && Boolean(p.unsubscribedAt),
     "not-opened": (p) => sent(p) && !opened(p),
     "opened-not-clicked": (p) => sent(p) && opened(p) && !p.clickedAt,
@@ -687,6 +728,8 @@ export function filterPeople(people: ReportPerson[], filter: PeopleFilter): Repo
       ? p.unsubscribedAt
       : filter === "clicked"
         ? p.clickedAt
+        : filter === "replied"
+          ? p.repliedAt
         : filter === "opened" || filter === "opened-not-clicked"
           ? p.openedAt
           : p.sentAt) ?? "";

@@ -4262,6 +4262,8 @@ function mockRepos(): RepoBundle {
             openedAt: row.openedAt ?? null,
             clickedAt: row.clickedAt ?? null,
             unsubscribedAt: row.unsubscribedAt ?? null,
+            repliedAt: null,
+            replySnippet: null,
           });
           landed += 1;
         }

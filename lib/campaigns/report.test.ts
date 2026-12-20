@@ -189,3 +189,18 @@ describe("who did what", () => {
     expect(people[1].autoOpen).toBe(false);
   });
 });
+
+describe("replies", () => {
+  it("counts replies, treats a reply as an open, and lists who", () => {
+    const rs = [
+      { ...r({ repliedAt: new Date(SENT.getTime() + 3600_000), replySnippet: "Thanks!" }), name: "Rae", error: null, skipReason: null },
+      { ...r(), name: "Sam", error: null, skipReason: null },
+    ];
+    const f = buildFunnel(rs);
+    expect(f.replied).toBe(1);
+    expect(f.opened).toBe(1);
+    const people = toReportPeople(rs);
+    expect(filterPeople(people, "replied").map((p) => p.replySnippet)).toEqual(["Thanks!"]);
+    expect(filterPeople(people, "not-opened").map((p) => p.name)).toEqual(["Sam"]);
+  });
+});

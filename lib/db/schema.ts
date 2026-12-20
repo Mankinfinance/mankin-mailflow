@@ -949,6 +949,11 @@ export const campaignRecipients = pgTable(
     openedAt: timestamp("opened_at", { withTimezone: true }),
     clickedAt: timestamp("clicked_at", { withTimezone: true }),
     unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),
+    /** When they first replied to this email (read from the sender's
+     *  mailbox by the hourly reply pass). Auto-replies don't count. */
+    repliedAt: timestamp("replied_at", { withTimezone: true }),
+    /** The first words of that reply, above any quoted original. */
+    replySnippet: text("reply_snippet"),
   },
   (t) => [
     index("campaign_recipients_campaign_idx").on(t.campaignId),

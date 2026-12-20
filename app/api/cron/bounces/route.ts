@@ -3,6 +3,7 @@ import { timingSafeEqualStr } from "@/lib/constant-time";
 import { auditLog } from "@/lib/audit";
 import { reconcileBounces } from "@/lib/campaigns/reconcile-bounces";
 import { reconcileUnsubscribeMail } from "@/lib/campaigns/reconcile-unsubscribes";
+import { reconcileReplies } from "@/lib/campaigns/reconcile-replies";
 
 /**
  * Hourly bounce reconciliation, and unsubscribe requests sent by email.
@@ -64,5 +65,20 @@ export async function GET(req: Request) {
     unsubscribes = { error: err instanceof Error ? err.message : String(err) };
   }
 
-  return NextResponse.json({ ok: true, ...result, unsubscribes });
+  /* Who replied to recent campaigns, for the report. Same mailboxes,
+     same permission, its own try. */
+  let replies: Awaited<ReturnType<typeof reconcileReplies>> | { error: string };
+  try {
+    replies = await reconcileReplies();
+    await auditLog({
+      actor: { type: "system" },
+      action: "cron.replies.run",
+      meta: { ...replies },
+    });
+  } catch (err) {
+    console.error("[cron] replies failed", err);
+    replies = { error: err instanceof Error ? err.message : String(err) };
+  }
+
+  return NextResponse.json({ ok: true, ...result, unsubscribes, replies });
 }

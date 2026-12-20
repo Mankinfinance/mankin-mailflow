@@ -46,6 +46,8 @@ function momentFor(
       return { label: "Unsubscribed", at: p.unsubscribedAt };
     case "clicked":
       return { label: "Clicked", at: p.clickedAt };
+    case "replied":
+      return { label: "Replied", at: p.repliedAt };
     case "opened":
     case "opened-not-clicked":
       return { label: "Opened", at: p.openedAt ?? p.clickedAt };
@@ -69,6 +71,8 @@ function csvFor(rows: ReportPerson[], filter: PeopleFilter): string {
     "Sent",
     "Opened",
     "Clicked",
+    "Replied",
+    "Their reply",
     "Unsubscribed",
     "Note",
   ];
@@ -80,6 +84,8 @@ function csvFor(rows: ReportPerson[], filter: PeopleFilter): string {
       when(p.sentAt),
       when(p.openedAt),
       when(p.clickedAt),
+      when(p.repliedAt),
+      p.replySnippet ?? "",
       when(p.unsubscribedAt),
       p.note ??
         (filter === "opened" && p.autoOpen ? "Probably an automatic open" : ""),
@@ -220,6 +226,18 @@ export function PeopleDialog({
                         {p.name ? `${p.email} · ` : ""}
                         {p.source}
                       </p>
+                      {p.replySnippet &&
+                        (filter === "replied" ||
+                          filter === "delivered" ||
+                          filter === "opened" ||
+                          filter === "clicked") && (
+                          <p
+                            className="mt-1 border-l-2 pl-2 text-[11.5px] italic leading-snug text-ink-soft"
+                            style={{ borderColor: "var(--color-series-4)" }}
+                          >
+                            &ldquo;{p.replySnippet}&rdquo;
+                          </p>
+                        )}
                       {p.note && (
                         <p className="mt-0.5 text-[11.5px] text-ink-soft">
                           {p.note}

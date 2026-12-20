@@ -204,6 +204,7 @@ export function FunnelChart({
     sent: "delivered",
     opened: "opened",
     clicked: "clicked",
+    replied: "replied",
     unsub: "unsubscribed",
   };
   const extra: Array<{ id: PeopleFilter; label: string }> = [
@@ -236,6 +237,13 @@ export function FunnelChart({
       value: funnel.clicked,
       colour: CLICKS,
       note: `${pct(funnel.clickToOpen)} of those who opened`,
+    },
+    {
+      key: "replied",
+      label: "Replied",
+      value: funnel.replied,
+      colour: "var(--color-series-4)",
+      note: "wrote back (automatic replies left out)",
     },
     {
       key: "unsub",

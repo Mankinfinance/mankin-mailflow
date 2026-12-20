@@ -272,6 +272,11 @@ export default async function MarketingCampaignPage({
     topLink: top ? { label: top.label, clicks: top.clicks, share: top.shareOfClicks } : null,
     hoursSinceLastSend: progress.done && lastSent ? (Date.now() - lastSent) / 3_600_000 : null,
     providerNote: describeOutlier(domains),
+    canReadReplies: await (async () => {
+      const [last] = await repos().audit.list({ action: "cron.replies.run", limit: 1 });
+      if (!last) return null;
+      return !(last.meta as { needsConsent?: boolean } | null)?.needsConsent;
+    })(),
   });
 
   const sentLine = campaign.startedAt

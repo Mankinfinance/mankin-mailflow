@@ -1,5 +1,6 @@
 "use server";
 
+import { checkedGreeting, nameIssue } from "@/lib/campaigns/names";
 import { revalidatePath } from "next/cache";
 import { repos } from "@/lib/db/repos";
 import { notifyApprovers, notifyRequester } from "@/lib/mailflow/approval";
@@ -277,6 +278,22 @@ export interface AudiencePreview {
   suppressed: number;
   /** Matched, but opted out of this campaign's topic. */
   optedOut: number;
+  /** Recipients whose greeting won't read right, worst first (at most
+   *  300 listed; the counts cover everyone). */
+  nameChecks: {
+    fix: number;
+    check: number;
+    people: Array<{
+      name: string;
+      email: string;
+      greeting: string;
+      severity: "fix" | "check";
+      reason: string;
+      source: string;
+      /** Where to correct it. */
+      fixIn: string;
+    }>;
+  };
   /** First few recipients, so the broker can sanity-check the segment. */
   sample: Array<{
     name: string;
@@ -328,6 +345,7 @@ export async function previewAudienceAction(
       droppedDuplicate: resolved.droppedDuplicate,
       suppressed: suppressed.size,
       optedOut: [...optedOut].filter((e) => !suppressed.has(e)).length,
+      nameChecks: nameChecksFor(mailable),
       sample: mailable.slice(0, 8).map((m) => ({
         name: m.name,
         email: m.email,
@@ -340,6 +358,44 @@ export async function previewAudienceAction(
         context: sampleContext(m),
       })),
     },
+  };
+}
+
+const SOURCE_NAMES: Record<string, string> = {
+  settlements: "Back-book",
+  deals: "Pipeline",
+  contacts: "Your list",
+};
+const FIX_IN: Record<string, string> = {
+  settlements: "Salestrekker; it updates here on the next commission import",
+  deals: "Salestrekker, on the deal's applicants",
+  contacts: "Subscribers, in Mailflow",
+};
+
+/** Who will be greeted wrongly, and where to put it right. */
+function nameChecksFor(
+  members: Array<{ name: string; email: string; firstName: string; sourceKind: string }>,
+): AudiencePreview["nameChecks"] {
+  const found = members.flatMap((m) => {
+    const greeting = checkedGreeting(m.firstName);
+    const issue = nameIssue(m.name, greeting);
+    if (!issue) return [];
+    return [
+      {
+        name: m.name,
+        email: m.email,
+        greeting,
+        ...issue,
+        source: SOURCE_NAMES[m.sourceKind] ?? m.sourceKind,
+        fixIn: FIX_IN[m.sourceKind] ?? "the client's record",
+      },
+    ];
+  });
+  found.sort((a, b) => (a.severity === b.severity ? a.name.localeCompare(b.name) : a.severity === "fix" ? -1 : 1));
+  return {
+    fix: found.filter((f) => f.severity === "fix").length,
+    check: found.filter((f) => f.severity === "check").length,
+    people: found.slice(0, 300),
   };
 }
 
@@ -398,7 +454,9 @@ async function resolveFor(chosen: AudienceFilter, scopeTo: string | null) {
       limit: 20_000,
     });
     restrictToEmails = earlier
-      .filter((r) => r.status === "sent" && r.openedAt === null)
+      /* A click or a reply means they read it, even with the open
+         unrecorded (images off): they've heard from us. */
+      .filter((r) => r.status === "sent" && r.openedAt === null && r.clickedAt === null && r.repliedAt === null)
       .map((r) => r.email);
   }
 

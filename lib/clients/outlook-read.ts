@@ -117,3 +117,73 @@ export async function listRecentMessages(args: {
 
 /** Kept under its old name for the bounce reader. */
 export const listRecentBounceMessages = listRecentMessages;
+
+/**
+ * Messages in one mailbox whose subject contains some words, newest
+ * first, up to `limit` (paged). Used to find replies to a campaign
+ * without reading the rest of the broker's mail: Graph's search narrows
+ * on the server, and the caller still checks each one belongs.
+ *
+ * Search can't be combined with a date filter, so `since` is applied
+ * here. If Graph rejects the search, this falls back to the date filter
+ * alone, which reads more but still works.
+ */
+export async function searchMessagesBySubject(args: {
+  mailbox: string;
+  /** Plain words from the subject, no quotes or punctuation needed. */
+  words: string;
+  since: Date;
+  limit?: number;
+}): Promise<MailboxMessage[]> {
+  if (process.env.MOCK_OUTLOOK_SEND === "true") {
+    console.log("[outlook-read mock] would search", args.mailbox, args.words);
+    return [];
+  }
+  let token: string;
+  try {
+    token = await getGraphAppToken();
+  } catch (err) {
+    throw new OutlookReadError(err instanceof Error ? err.message : String(err));
+  }
+
+  const limit = Math.min(args.limit ?? 500, 1000);
+  const phrase = args.words.replace(/["\\]/g, " ").replace(/\s+/g, " ").trim();
+  let url: string | null =
+    `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(args.mailbox)}/messages` +
+    `?$search=${encodeURIComponent(`"subject:${phrase}"`)}` +
+    `&$select=id,subject,receivedDateTime,from,bodyPreview,body&$top=100`;
+  const out: MailboxMessage[] = [];
+  while (url && out.length < limit) {
+    const resp: Response = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}`, Prefer: 'outlook.body-content-type="text"' },
+    });
+    if (!resp.ok) {
+      const text = await resp.text().catch(() => "");
+      if (resp.status === 400 && out.length === 0) {
+        // The search syntax was refused: read by date instead.
+        return listRecentMessages({ mailbox: args.mailbox, since: args.since, limit: 500 });
+      }
+      throw new OutlookReadError(
+        `Graph search in ${args.mailbox} returned ${resp.status}: ${text.slice(0, 300)}`,
+        { status: resp.status },
+      );
+    }
+    const data = (await resp.json().catch(() => ({}))) as {
+      value?: GraphMessage[];
+      "@odata.nextLink"?: string;
+    };
+    for (const m of data.value ?? []) {
+      const receivedAt = m.receivedDateTime ? new Date(m.receivedDateTime) : new Date();
+      if (receivedAt < args.since) continue;
+      out.push({
+        id: m.id ?? "",
+        from: m.from?.emailAddress?.address ?? "",
+        subject: m.subject ?? "",
+        body: m.body?.content ?? m.bodyPreview ?? "",
+        receivedAt,
+      });
+    }
+    url = data["@odata.nextLink"] ?? null;
+  }
+  return out;
+}

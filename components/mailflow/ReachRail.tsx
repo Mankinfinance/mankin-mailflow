@@ -1,6 +1,7 @@
 "use client";
 
 import { ApprovalNotice } from "./ApprovalBar";
+import { NameChecksLink } from "./NameChecks";
 import * as React from "react";
 import { CalendarClock, Lock, LoaderCircle } from "lucide-react";
 import type { AudiencePreview } from "@/app/(mailflow)/marketing/campaigns/actions";
@@ -139,6 +140,7 @@ export function ReachRail({
                   )}
                 </div>
               )}
+              {preview?.nameChecks && <NameChecksLink checks={preview.nameChecks} />}
             </>
           )}
         </div>
