@@ -8,6 +8,7 @@ import { MailflowEditor } from "@/components/mailflow/MailflowEditor";
 import { currentSettings } from "@/lib/mailflow/current-settings";
 import { portalBaseUrl } from "@/lib/portal-link";
 import { CampaignReport } from "@/components/mailflow/CampaignReport";
+import { ReportHero } from "@/components/mailflow/ReportHero";
 import { FollowUpButton } from "@/components/mailflow/FollowUpButton";
 import { ExportCsvLink } from "@/components/mailflow/ExportCsvLink";
 import { ClickMap } from "@/components/mailflow/ClickMap";
@@ -304,6 +305,25 @@ export default async function MarketingCampaignPage({
         links={links}
         problems={problems}
         hoursSinceSend={hoursSinceSend}
+        hero={
+          <ReportHero
+            total={stats.total}
+            sent={stats.sent}
+            failed={stats.failed}
+            skipped={stats.skipped}
+            opened={funnel.opened}
+            clicked={funnel.clicked}
+            replied={funnel.replied}
+            unsubscribed={funnel.unsubscribed}
+            done={progress.done}
+            finishAt={progress.finishAt}
+            sentLabel={
+              campaign.completedAt
+                ? `Finished ${campaign.completedAt.toLocaleString("en-AU", { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", timeZone: "Australia/Sydney" })}`
+                : undefined
+            }
+          />
+        }
         summary={
           <>
             <SendProgress progress={progress} />

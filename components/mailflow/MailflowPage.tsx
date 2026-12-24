@@ -47,7 +47,7 @@ export function PageTitle({
     <div className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
       <div className="min-w-0">
         <h1
-          className="bg-gradient-to-br from-[#0f1446] via-[#1c2566] to-[#3d4aa0] bg-clip-text text-[27px] leading-[1.15] text-transparent"
+          className="mf-title text-[27px] leading-[1.15]"
           style={{ fontFamily: "var(--font-display)", fontWeight: 500, letterSpacing: "-0.02em" }}
         >
           {title}
@@ -92,7 +92,7 @@ export function Card({
   return (
     <section
       className={cn(
-        "rounded-[14px] border border-white/70 bg-surface/95",
+        "rounded-[14px] border border-[color:var(--mf-card-border)] bg-surface/95",
         padded && "px-4 py-4",
         className,
       )}
@@ -147,7 +147,7 @@ export function StatTile({
   note?: string;
 }) {
   return (
-    <div className="group relative bg-surface px-4 py-3.5 transition-colors hover:bg-[#fbfaf7]">
+    <div className="group relative bg-surface px-4 py-3.5 transition-colors hover:bg-paper">
       {tone && (
         <span
           aria-hidden

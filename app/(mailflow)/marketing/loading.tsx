@@ -27,13 +27,13 @@ export default function Loading() {
           <div className="mf-shimmer mt-2.5 h-3.5 w-80 max-w-full rounded-full" />
           <div className="mt-7 grid gap-3.5 md:grid-cols-4">
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="h-[92px] rounded-[14px] border border-white/70 bg-surface/80 p-4" style={{ boxShadow: "var(--shadow-card)" }}>
+              <div key={i} className="h-[92px] rounded-[14px] border border-[color:var(--mf-card-border)] bg-surface/80 p-4" style={{ boxShadow: "var(--shadow-card)" }}>
                 <div className="mf-shimmer h-2.5 w-20 rounded-full" />
                 <div className="mf-shimmer mt-3 h-7 w-16 rounded-md" />
               </div>
             ))}
           </div>
-          <div className="mt-3.5 h-[280px] rounded-[14px] border border-white/70 bg-surface/80 p-4" style={{ boxShadow: "var(--shadow-card)" }}>
+          <div className="mt-3.5 h-[280px] rounded-[14px] border border-[color:var(--mf-card-border)] bg-surface/80 p-4" style={{ boxShadow: "var(--shadow-card)" }}>
             <div className="mf-shimmer h-2.5 w-32 rounded-full" />
             <div className="mt-4 space-y-3">
               {[92, 76, 84, 68, 88].map((w, i) => (

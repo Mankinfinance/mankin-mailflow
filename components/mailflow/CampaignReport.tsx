@@ -28,6 +28,8 @@ export interface CampaignReportProps {
   insights?: React.ReactNode;
   /** Progress, insights and the funnel, straight under the counts. */
   summary?: React.ReactNode;
+  /** The headline block; replaces the lock note and the four tiles. */
+  hero?: React.ReactNode;
   problems: CampaignRecipientRow[];
   /** Null while a send is still draining. */
   hoursSinceSend: number | null;
@@ -44,6 +46,7 @@ export function CampaignReport({
   links,
   insights,
   summary,
+  hero,
   problems,
   hoursSinceSend,
 }: CampaignReportProps) {
@@ -55,6 +58,8 @@ export function CampaignReport({
 
   return (
     <div className="space-y-3.5">
+      {hero ?? (
+        <>
       <div
         className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[11.5px]"
         style={{
@@ -105,6 +110,9 @@ export function CampaignReport({
           />
         </StatGrid>
       </Card>
+
+        </>
+      )}
 
       {summary ??
         (stats.pending > 0 && (

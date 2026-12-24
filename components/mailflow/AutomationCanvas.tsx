@@ -6,6 +6,8 @@ import {
   GitBranch,
   LogOut,
   Mail,
+  Maximize2,
+  Minus,
   MessageSquareQuote,
   Plus,
   Shuffle,
@@ -74,6 +76,12 @@ export function AutomationCanvas({
   /* On a phone the canvas is wider than the screen; start it centred on
      the trunk rather than at the left edge, where there is nothing. */
   const scrollRef = React.useRef<HTMLDivElement>(null);
+  const contentRef = React.useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = React.useState(1);
+  const zoomRef = React.useRef(1);
+  React.useEffect(() => {
+    zoomRef.current = zoom;
+  }, [zoom]);
   React.useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
@@ -92,33 +100,152 @@ export function AutomationCanvas({
     return () => observer.disconnect();
   }, []);
 
+  /* Ctrl (or Cmd) + scroll, and a trackpad pinch, zoom around the
+     pointer. A plain scroll still scrolls. */
+  React.useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const px = e.clientX - rect.left + el.scrollLeft;
+      const py = e.clientY - rect.top + el.scrollTop;
+      const prev = zoomRef.current;
+      const next = clampZoom(prev * Math.exp(-e.deltaY * 0.0025));
+      setZoom(next);
+      requestAnimationFrame(() => {
+        el.scrollLeft = (px * next) / prev - (e.clientX - rect.left);
+        el.scrollTop = (py * next) / prev - (e.clientY - rect.top);
+      });
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+
+  /* Drag the background to move around. Cards and buttons keep their
+     clicks: a drag only starts on empty canvas. */
+  const drag = React.useRef<{ x: number; y: number; left: number; top: number; moved: boolean } | null>(null);
+  const [dragging, setDragging] = React.useState(false);
+  function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    const target = e.target as HTMLElement;
+    if (e.button !== 0 || target.closest("button, a, input, textarea, select, [data-card]")) return;
+    const el = scrollRef.current;
+    if (!el) return;
+    drag.current = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop, moved: false };
+    el.setPointerCapture(e.pointerId);
+  }
+  function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const d = drag.current;
+    const el = scrollRef.current;
+    if (!d || !el) return;
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    if (!d.moved && Math.hypot(dx, dy) < 4) return;
+    if (!d.moved) setDragging(true);
+    d.moved = true;
+    el.scrollLeft = d.left - dx;
+    el.scrollTop = d.top - dy;
+  }
+  function endDrag(e: React.PointerEvent<HTMLDivElement>) {
+    if (!drag.current) return;
+    drag.current = null;
+    setDragging(false);
+    scrollRef.current?.releasePointerCapture?.(e.pointerId);
+  }
+
+  function fit() {
+    const el = scrollRef.current;
+    const content = contentRef.current;
+    if (!el || !content) return;
+    const w = content.scrollWidth / zoomRef.current;
+    const h = content.scrollHeight / zoomRef.current;
+    const next = clampZoom(Math.min(1, (el.clientWidth - 48) / w, (el.clientHeight - 56) / h));
+    setZoom(next);
+    requestAnimationFrame(() => {
+      el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
+      el.scrollTop = 0;
+    });
+  }
+
   const draw: DrawContext = { nodeById, statsByNode, waitingByNode, brokerNames };
 
   return (
-    <div
-      ref={scrollRef}
-      className="overflow-x-auto rounded-[10px] border border-hairline px-4 py-7 sm:px-6"
-      style={{
-        backgroundColor: "#fdfcf8",
-        backgroundImage: "radial-gradient(#e6e2d6 1px, transparent 1px)",
-        backgroundSize: "18px 18px",
-      }}
-    >
-      <div className="mx-auto flex w-max min-w-full flex-col items-center">
-        <TriggerCard
-          label={describeTrigger(flow.trigger, stageLabel, formName, dateLabel)}
-          entered={entered}
-          thisMonth={enteredThisMonth}
-        />
-        <PathView
-          startId={flow.entryNodeId}
-          slot={{ afterId: null }}
-          seen={new Set()}
-          draw={draw}
-          wide
-        />
+    <div className="relative">
+      <div
+        ref={scrollRef}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        className={`max-h-[78vh] overflow-auto rounded-[14px] border border-black/[0.06] px-4 py-7 sm:px-6 ${
+          dragging ? "cursor-grabbing select-none" : "cursor-grab"
+        }`}
+        style={{
+          backgroundColor: "var(--mf-canvas-bg)",
+          backgroundImage: "radial-gradient(var(--mf-canvas-dot) 1px, transparent 1px)",
+          backgroundSize: `${18 * zoom}px ${18 * zoom}px`,
+          boxShadow: "var(--shadow-card)",
+        }}
+      >
+        <div
+          ref={contentRef}
+          className="mx-auto flex w-max min-w-full flex-col items-center"
+          style={{ zoom }}
+        >
+          <TriggerCard
+            label={describeTrigger(flow.trigger, stageLabel, formName, dateLabel)}
+            entered={entered}
+            thisMonth={enteredThisMonth}
+          />
+          <PathView
+            startId={flow.entryNodeId}
+            slot={{ afterId: null }}
+            seen={new Set()}
+            draw={draw}
+            wide
+          />
+        </div>
+      </div>
+      <div className="absolute right-3 top-3 z-10 flex items-center gap-0.5 rounded-xl border border-black/[0.06] bg-white/85 p-1 shadow-[0_6px_20px_-8px_rgba(16,21,74,0.35)] backdrop-blur">
+        <ZoomButton label="Zoom out" onClick={() => setZoom((z) => clampZoom(z - 0.1))}>
+          <Minus size={14} />
+        </ZoomButton>
+        <button
+          type="button"
+          onClick={() => setZoom(1)}
+          title="Back to 100%"
+          className="mf-quiet h-7 min-w-[46px] rounded-md px-1 text-[11.5px] font-semibold tabular-nums text-ink-soft hover:bg-black/[0.05]"
+        >
+          {Math.round(zoom * 100)}%
+        </button>
+        <ZoomButton label="Zoom in" onClick={() => setZoom((z) => clampZoom(z + 0.1))}>
+          <Plus size={14} />
+        </ZoomButton>
+        <span className="mx-0.5 h-4 w-px bg-black/10" />
+        <ZoomButton label="Fit to screen" onClick={fit}>
+          <Maximize2 size={13} />
+        </ZoomButton>
       </div>
     </div>
+  );
+}
+
+function clampZoom(z: number): number {
+  return Math.min(1.5, Math.max(0.4, Math.round(z * 100) / 100));
+}
+
+function ZoomButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className="mf-quiet flex h-7 w-7 items-center justify-center rounded-md text-ink-soft transition-colors hover:bg-black/[0.05] hover:text-ink"
+    >
+      {children}
+    </button>
   );
 }
 
@@ -323,7 +450,8 @@ function TriggerCard({
 }) {
   return (
     <div
-      className="w-[330px] overflow-hidden rounded-[10px] border"
+      data-card
+      className="w-[330px] overflow-hidden rounded-[14px] border shadow-[var(--shadow-card)]"
       style={{ borderColor: "#0c034b", boxShadow: "var(--shadow-card)" }}
     >
       <div
@@ -355,13 +483,13 @@ const NODE_STYLE: Record<
   string,
   { header: string; ink: string; border: string; label: string }
 > = {
-  delay: { header: "#f2f2ef", ink: "#5f636e", border: "var(--color-hairline)", label: "Delay" },
-  send: { header: "#eef1fb", ink: "#4151a8", border: "#cfd7f5", label: "Send" },
-  condition: { header: "#fbf3e4", ink: "#8a6a22", border: "#e5d3ab", label: "Condition" },
-  survey: { header: "#eefafa", ink: "#0a7c7f", border: "#b9dfe0", label: "Survey" },
+  delay: { header: "var(--color-state-draft-bg)", ink: "var(--color-state-draft-ink)", border: "var(--color-hairline)", label: "Delay" },
+  send: { header: "var(--color-state-scheduled-bg)", ink: "var(--color-state-scheduled-ink)", border: "var(--color-state-scheduled-line)", label: "Send" },
+  condition: { header: "var(--color-state-paused-bg)", ink: "var(--color-state-paused-ink)", border: "var(--color-state-paused-line)", label: "Condition" },
+  survey: { header: "var(--color-state-sending-bg)", ink: "var(--color-state-sending-ink)", border: "var(--color-state-sending-line)", label: "Survey" },
   /* Same warm tone as a condition, because a split is a fork too —
      just one decided by share rather than by a question. */
-  split: { header: "#fbf3e4", ink: "#8a6a22", border: "#e5d3ab", label: "Split" },
+  split: { header: "var(--color-state-paused-bg)", ink: "var(--color-state-paused-ink)", border: "var(--color-state-paused-line)", label: "Split" },
 };
 
 function NodeCard({
@@ -436,10 +564,11 @@ function NodeCard({
 
   return (
     <div
+      data-card
       {...pick}
       className={
         (wide ? "w-[330px]" : "w-[310px]") +
-        " overflow-hidden rounded-[10px] border bg-surface" +
+        " mf-lift overflow-hidden rounded-[14px] border bg-surface shadow-[var(--shadow-card)]" +
         pickClass +
         selectedClass
       }

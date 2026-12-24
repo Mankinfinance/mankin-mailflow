@@ -53,7 +53,7 @@ export default async function MailflowLayout({
   ]);
 
   return (
-    <div className="mf-canvas flex h-screen w-full overflow-hidden">
+    <div className="mf-app mf-canvas flex h-screen w-full overflow-hidden">
       {children}
       <CommandPalette isAdmin={isAdmin} campaigns={campaigns} sequences={sequences} />
       {/* In the layout, which stays mounted across navigation, so a

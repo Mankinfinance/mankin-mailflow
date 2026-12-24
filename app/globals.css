@@ -297,6 +297,14 @@
     -webkit-backdrop-filter: saturate(1.6) blur(14px);
   }
 
+  /* Page titles: a navy gradient set into the letters. */
+  .mf-title {
+    background-image: linear-gradient(135deg, #0f1446 0%, #1c2566 50%, #3d4aa0 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
   .mf-kbd {
     display: inline-flex;
     align-items: center;
@@ -323,6 +331,304 @@
 .mf-rail-footer :is(.text-ink, .text-ink-soft, .text-brand, .text-brand-deep) { color: rgba(255, 255, 255, 0.88); }
 .mf-rail-footer :is(.text-ink-mute, .text-ink-faint) { color: rgba(255, 255, 255, 0.55); }
 
+
+/* ---------------------------------------------------------------------------
+   Dark mode (lib/theme.ts sets data-theme on <html>, inside Mailflow only).
+   The palette below flips every token-based colour; the block after it
+   catches the colours still written by hand in components, so nothing is
+   left as a bright light panel. Emails in previews stay white, because
+   that is how they arrive.
+--------------------------------------------------------------------------- */
+:root {
+  --mf-card-border: rgba(255, 255, 255, 0.7);
+  --mf-canvas-bg: #fdfcf8;
+  --mf-canvas-dot: #e2ddcf;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ink: #e9ebf5;
+  --color-ink-soft: #c5c9dc;
+  --color-ink-mute: #959cb6;
+  --color-ink-faint: #6e7593;
+  --color-paper: #0b0e2c;
+  --color-paper-warm: #151a42;
+  --color-surface: #131840;
+  --color-hairline: #2a3060;
+  --color-hairline-soft: #222852;
+  --color-hairline-softer: #1f244d;
+  --color-brand: #5a69e0;
+  --color-brand-deep: #c9cffb;
+  --color-brand-soft: #232a68;
+  --color-brand-ink: #c9cffb;
+  --color-accent-soft: #3a2f14;
+  --color-ok: #4fc38a;
+  --color-ok-soft: #133329;
+  --color-warn-ink: #f0c983;
+  --color-warn-soft: #3a2e13;
+  --color-danger: #f0827c;
+  --color-danger-soft: #3c1b20;
+  --color-ink-zero: #4b5177;
+  --color-ink-placeholder: #6e7593;
+  --color-ink-annotation: #6e7593;
+  --color-state-draft-bg: #1d2249;
+  --color-state-draft-ink: #b4b9cf;
+  --color-state-draft-line: #2d3361;
+  --color-state-scheduled-bg: #1c2457;
+  --color-state-scheduled-ink: #aab5ff;
+  --color-state-scheduled-line: #313d86;
+  --color-state-sending-bg: #0f3035;
+  --color-state-sending-ink: #6fd8d3;
+  --color-state-sending-line: #1d5257;
+  --color-state-sent-bg: #13302a;
+  --color-state-sent-ink: #8fd6a9;
+  --color-state-sent-line: #22503f;
+  --color-state-paused-bg: #33290f;
+  --color-state-paused-ink: #f0c983;
+  --color-state-paused-line: #54431b;
+  --color-state-error-bg: #3a1b20;
+  --color-state-error-ink: #f3a49e;
+  --color-state-error-line: #5c2a30;
+  --color-state-error-strong: #f3a49e;
+  /* Chart series, lifted to read on the dark surface; same order. */
+  --color-series-1: #8f9cf5;
+  --color-series-2: #3cc7c2;
+  --color-series-3: #e3aa45;
+  --color-series-4: #cf86c5;
+  --color-grid: #20264f;
+  --color-grid-baseline: #2e3563;
+  --color-axis-label: #7c83a3;
+  --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 1px 2px rgba(0, 0, 0, 0.4),
+    0 12px 32px -14px rgba(0, 0, 0, 0.6);
+  --shadow-card-hover: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 2px 4px rgba(0, 0, 0, 0.45),
+    0 20px 44px -14px rgba(0, 0, 0, 0.7);
+  --mf-card-border: rgba(255, 255, 255, 0.06);
+  --mf-canvas-bg: #0f1336;
+  --mf-canvas-dot: #262c5a;
+}
+
+:root[data-theme="dark"] body { background: var(--color-paper); }
+:root[data-theme="dark"] .mf-canvas {
+  background-image: radial-gradient(900px 420px at 8% -10%, rgba(116, 132, 255, 0.14), transparent 70%),
+    radial-gradient(700px 380px at 100% -6%, rgba(227, 173, 75, 0.08), transparent 70%);
+}
+:root[data-theme="dark"] .mf-title {
+  background-image: linear-gradient(135deg, #ffffff 0%, #d9ddff 55%, #f3cb7d 120%);
+}
+:root[data-theme="dark"] .mf-glass { background: rgba(14, 18, 52, 0.72); }
+:root[data-theme="dark"] .mf-shimmer { background-image: linear-gradient(90deg, #1a1f4a, #252b5c, #1a1f4a); }
+:root[data-theme="dark"] .mf-btn-navy {
+  background-image: linear-gradient(180deg, #6372ea 0%, #4f5ed6 60%, #4250c4 100%);
+}
+:root[data-theme="dark"] .bg-white { background-color: var(--color-surface) !important; }
+:root[data-theme="dark"] :is(.border-black\/\[0\.06\], .border-black\/\[0\.05\]) { border-color: rgba(255, 255, 255, 0.07); }
+:root[data-theme="dark"] :is(.hover\:bg-black\/\[0\.05\]):hover { background-color: rgba(255, 255, 255, 0.07); }
+:root[data-theme="dark"] .bg-white\/85,
+:root[data-theme="dark"] .bg-white\/90 { background-color: rgba(19, 24, 64, 0.88); }
+:root[data-theme="dark"] .border-white\/60 { border-color: rgba(255, 255, 255, 0.08); }
+:root[data-theme="dark"] :is(input, select, textarea) { color-scheme: dark; }
+:root[data-theme="dark"] .mf-app button:disabled { opacity: 0.5; }
+
+/* Colours still written by hand in components, remapped by property.
+   The server writes inline styles as hex, the browser as rgb(); both
+   are matched. */
+:root[data-theme="dark"] .mf-app :is(
+  [style*="background-color:#161461" i],
+  [style*="background-color: #161461" i],
+  [style*="background-color: rgb(22, 20, 97)"]
+) { background-color: #4b59d6 !important; }
+:root[data-theme="dark"] .mf-app :is(
+  [style*="background-color:#ffffff" i],
+  [style*="background-color: #ffffff" i],
+  [style*="background-color: rgb(255, 255, 255)"],
+  [style*="background-color:#fff" i],
+  [style*="background-color: #fff" i],
+  [style*="background-color: rgb(255, 255, 255)"],
+  [style*="background-color:#fffdfa" i],
+  [style*="background-color: #fffdfa" i],
+  [style*="background-color: rgb(255, 253, 250)"],
+  [style*="background-color:#fdfcf8" i],
+  [style*="background-color: #fdfcf8" i],
+  [style*="background-color: rgb(253, 252, 248)"],
+  [style*="background-color:#fbfaf6" i],
+  [style*="background-color: #fbfaf6" i],
+  [style*="background-color: rgb(251, 250, 246)"],
+  [style*="background-color:#f6f6f3" i],
+  [style*="background-color: #f6f6f3" i],
+  [style*="background-color: rgb(246, 246, 243)"],
+  [style*="background-color:#f4f4f1" i],
+  [style*="background-color: #f4f4f1" i],
+  [style*="background-color: rgb(244, 244, 241)"],
+  [style*="background-color:#f7f5f0" i],
+  [style*="background-color: #f7f5f0" i],
+  [style*="background-color: rgb(247, 245, 240)"],
+  [style*="background-color:#f3f1ea" i],
+  [style*="background-color: #f3f1ea" i],
+  [style*="background-color: rgb(243, 241, 234)"],
+  [style*="background-color:#fffdf9" i],
+  [style*="background-color: #fffdf9" i],
+  [style*="background-color: rgb(255, 253, 249)"],
+  [style*="background-color:#fdfbf6" i],
+  [style*="background-color: #fdfbf6" i],
+  [style*="background-color: rgb(253, 251, 246)"],
+  [style*="background-color:#e8e6df" i],
+  [style*="background-color: #e8e6df" i],
+  [style*="background-color: rgb(232, 230, 223)"],
+  [style*="background-color:#f3eee4" i],
+  [style*="background-color: #f3eee4" i],
+  [style*="background-color: rgb(243, 238, 228)"],
+  [style*="background-color:#e0ddd5" i],
+  [style*="background-color: #e0ddd5" i],
+  [style*="background-color: rgb(224, 221, 213)"],
+  [style*="background-color:#eceae4" i],
+  [style*="background-color: #eceae4" i],
+  [style*="background-color: rgb(236, 234, 228)"]
+) { background-color: var(--color-paper-warm) !important; }
+:root[data-theme="dark"] .mf-app :is(
+  [style*="background-color:#eaeefe" i],
+  [style*="background-color: #eaeefe" i],
+  [style*="background-color: rgb(234, 238, 254)"],
+  [style*="background-color:#f6f8ff" i],
+  [style*="background-color: #f6f8ff" i],
+  [style*="background-color: rgb(246, 248, 255)"],
+  [style*="background-color:#f7f9ff" i],
+  [style*="background-color: #f7f9ff" i],
+  [style*="background-color: rgb(247, 249, 255)"],
+  [style*="background-color:#dcdae8" i],
+  [style*="background-color: #dcdae8" i],
+  [style*="background-color: rgb(220, 218, 232)"]
+) { background-color: rgba(116, 132, 255, 0.16) !important; }
+:root[data-theme="dark"] .mf-app :is(
+  [style*="background-color:#fbf0ef" i],
+  [style*="background-color: #fbf0ef" i],
+  [style*="background-color: rgb(251, 240, 239)"]
+) { background-color: rgba(220, 90, 85, 0.16) !important; }
+:root[data-theme="dark"] .mf-app :is(
+  [style*="background-color:#fbf3e4" i],
+  [style*="background-color: #fbf3e4" i],
+  [style*="background-color: rgb(251, 243, 228)"],
+  [style*="background-color:#fbf8f1" i],
+  [style*="background-color: #fbf8f1" i],
+  [style*="background-color: rgb(251, 248, 241)"],
+  [style*="background-color:#fdf8ee" i],
+  [style*="background-color: #fdf8ee" i],
+  [style*="background-color: rgb(253, 248, 238)"],
+  [style*="background-color:#fbf6ea" i],
+  [style*="background-color: #fbf6ea" i],
+  [style*="background-color: rgb(251, 246, 234)"],
+  [style*="background-color:#fbf1e2" i],
+  [style*="background-color: #fbf1e2" i],
+  [style*="background-color: rgb(251, 241, 226)"]
+) { background-color: rgba(240, 194, 106, 0.12) !important; }
+:root[data-theme="dark"] .mf-app :is(
+  [style*="background-color:#f3f8f4" i],
+  [style*="background-color: #f3f8f4" i],
+  [style*="background-color: rgb(243, 248, 244)"]
+) { background-color: rgba(80, 180, 120, 0.14) !important; }
+:root[data-theme="dark"] .mf-app :is(
+  [style*="background-color:#c9cbd4" i],
+  [style*="background-color: #c9cbd4" i],
+  [style*="background-color: rgb(201, 203, 212)"],
+  [style*="background-color:#d8dbe2" i],
+  [style*="background-color: #d8dbe2" i],
+  [style*="background-color: rgb(216, 219, 226)"]
+) { background-color: #3a4072 !important; }
+:root[data-theme="dark"] .mf-app :is(
+  [style^="color:#161461" i],
+  [style*=";color:#161461" i],
+  [style^="color: rgb(22, 20, 97)"],
+  [style*="; color: rgb(22, 20, 97)"],
+  [style^="color:#3c4270" i],
+  [style*=";color:#3c4270" i],
+  [style^="color: rgb(60, 66, 112)"],
+  [style*="; color: rgb(60, 66, 112)"],
+  [style^="color:#3b4796" i],
+  [style*=";color:#3b4796" i],
+  [style^="color: rgb(59, 71, 150)"],
+  [style*="; color: rgb(59, 71, 150)"],
+  [style^="color:#4151a8" i],
+  [style*=";color:#4151a8" i],
+  [style^="color: rgb(65, 81, 168)"],
+  [style*="; color: rgb(65, 81, 168)"],
+  [style^="color:#0c034b" i],
+  [style*=";color:#0c034b" i],
+  [style^="color: rgb(12, 3, 75)"],
+  [style*="; color: rgb(12, 3, 75)"]
+) { color: #b9c2ff !important; }
+:root[data-theme="dark"] .mf-app :is(
+  [style^="color:#8a3733" i],
+  [style*=";color:#8a3733" i],
+  [style^="color: rgb(138, 55, 51)"],
+  [style*="; color: rgb(138, 55, 51)"],
+  [style^="color:#8a4b48" i],
+  [style*=";color:#8a4b48" i],
+  [style^="color: rgb(138, 75, 72)"],
+  [style*="; color: rgb(138, 75, 72)"],
+  [style^="color:#a3423e" i],
+  [style*=";color:#a3423e" i],
+  [style^="color: rgb(163, 66, 62)"],
+  [style*="; color: rgb(163, 66, 62)"]
+) { color: #f3a49e !important; }
+:root[data-theme="dark"] .mf-app :is(
+  [style^="color:#6b4f12" i],
+  [style*=";color:#6b4f12" i],
+  [style^="color: rgb(107, 79, 18)"],
+  [style*="; color: rgb(107, 79, 18)"],
+  [style^="color:#6a5b3c" i],
+  [style*=";color:#6a5b3c" i],
+  [style^="color: rgb(106, 91, 60)"],
+  [style*="; color: rgb(106, 91, 60)"],
+  [style^="color:#8a6a22" i],
+  [style*=";color:#8a6a22" i],
+  [style^="color: rgb(138, 106, 34)"],
+  [style*="; color: rgb(138, 106, 34)"],
+  [style^="color:#bc7d19" i],
+  [style*=";color:#bc7d19" i],
+  [style^="color: rgb(188, 125, 25)"],
+  [style*="; color: rgb(188, 125, 25)"],
+  [style^="color:#b8861f" i],
+  [style*=";color:#b8861f" i],
+  [style^="color: rgb(184, 134, 31)"],
+  [style*="; color: rgb(184, 134, 31)"]
+) { color: #f0c983 !important; }
+:root[data-theme="dark"] .mf-app :is(
+  [style^="color:#2f6f4a" i],
+  [style*=";color:#2f6f4a" i],
+  [style^="color: rgb(47, 111, 74)"],
+  [style*="; color: rgb(47, 111, 74)"]
+) { color: #8fd6a9 !important; }
+:root[data-theme="dark"] .mf-app :is(
+  [style^="color:#5f636e" i],
+  [style*=";color:#5f636e" i],
+  [style^="color: rgb(95, 99, 110)"],
+  [style*="; color: rgb(95, 99, 110)"],
+  [style^="color:#1a1a1a" i],
+  [style*=";color:#1a1a1a" i],
+  [style^="color: rgb(26, 26, 26)"],
+  [style*="; color: rgb(26, 26, 26)"],
+  [style^="color:#9a9791" i],
+  [style*=";color:#9a9791" i],
+  [style^="color: rgb(154, 151, 145)"],
+  [style*="; color: rgb(154, 151, 145)"],
+  [style^="color:#a5a8b0" i],
+  [style*=";color:#a5a8b0" i],
+  [style^="color: rgb(165, 168, 176)"],
+  [style*="; color: rgb(165, 168, 176)"]
+) { color: var(--color-ink-soft) !important; }
+:root[data-theme="dark"] .mf-app :is(
+  [style*="border-color:#e5d9bd" i],
+  [style*="border-color: rgb(229, 217, 189)"],
+  [style*="border-color:#e5d3ab" i],
+  [style*="border-color: rgb(229, 211, 171)"],
+  [style*="border-color:#eccfcd" i],
+  [style*="border-color: rgb(236, 207, 205)"],
+  [style*="border-color:#cfd7f5" i],
+  [style*="border-color: rgb(207, 215, 245)"],
+  [style*="border-color:#161461" i],
+  [style*="border-color: rgb(22, 20, 97)"]
+) { border-color: rgba(255, 255, 255, 0.14) !important; }
+/* Emails are white in every inbox; their previews stay white too. */
+:root[data-theme="dark"] .mf-app iframe { background: #ffffff; color-scheme: light; }
 
 @media (prefers-reduced-motion: reduce) {
   .mf-pulse,

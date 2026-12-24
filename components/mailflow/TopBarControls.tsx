@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { ChevronDown, CircleHelp, Download, LayoutGrid, LogOut, Search } from "lucide-react";
+import { ChevronDown, CircleHelp, Download, LayoutGrid, LogOut, Monitor, Moon, Search, Sun } from "lucide-react";
+import { readTheme, setTheme, THEME_EVENT, type ThemeChoice } from "@/lib/theme";
 import { signOutAction } from "@/lib/auth/actions";
 import { LOANFLOW_URL } from "@/lib/loanflow-url";
 import { platform, promptInstall, useInstallState } from "@/lib/pwa-install";
@@ -125,6 +126,7 @@ export function AccountMenu({ name, initials }: { name: string; initials: string
             </button>
           )}
           {howTo && <InstallSteps />}
+          <AppearancePicker />
           <form action={signOutAction}>
             <button
               type="submit"
@@ -158,6 +160,45 @@ function InstallSteps() {
           Edge: under <b>Apps</b>).
         </>
       )}
+    </div>
+  );
+}
+
+/** Light, dark, or whatever the device is set to. Remembered on this device. */
+function AppearancePicker() {
+  const choice = React.useSyncExternalStore<ThemeChoice>(
+    (cb) => {
+      window.addEventListener(THEME_EVENT, cb);
+      return () => window.removeEventListener(THEME_EVENT, cb);
+    },
+    readTheme,
+    () => "light",
+  );
+  const options: Array<[ThemeChoice, string, typeof Sun]> = [
+    ["light", "Light", Sun],
+    ["dark", "Dark", Moon],
+    ["system", "Device", Monitor],
+  ];
+  return (
+    <div className="border-t border-hairline px-3 py-2.5">
+      <div className="mb-1.5 text-[10.5px] font-bold uppercase tracking-[0.12em] text-ink-faint">Appearance</div>
+      <div className="grid grid-cols-3 gap-1 rounded-lg border border-hairline bg-paper p-0.5" role="radiogroup" aria-label="Appearance">
+        {options.map(([value, label, Icon]) => (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={choice === value}
+            onClick={() => setTheme(value)}
+            className={`mf-quiet flex h-7 items-center justify-center gap-1 rounded-md text-[11.5px] font-semibold transition-colors ${
+              choice === value ? "bg-surface text-ink shadow-sm" : "text-ink-mute hover:text-ink"
+            }`}
+          >
+            <Icon size={12} strokeWidth={1.8} />
+            {label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

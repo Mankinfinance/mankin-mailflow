@@ -65,9 +65,19 @@ describe("the signature", () => {
     const { html } = signatureFor("mm", { signature: full });
     expect(html).toContain('href="https://www.linkedin.com/company/mankin-finance"');
     expect(html).toContain("/brand/signature/linkedin.png");
-    const none = signatureFor("mm", { signature: sig() }).html;
-    expect(none).not.toContain("Instagram");
+    const none = signatureFor("na", { signature: sig() }).html;
     expect(none).not.toContain("LinkedIn");
+  });
+
+  it("always links the firm's Instagram, and Michael's own page as a handle", () => {
+    const mm = signatureFor("mm", { signature: sig() });
+    expect(mm.html).toContain('href="https://www.instagram.com/mankinfinance"');
+    expect(mm.html).toContain('href="https://www.instagram.com/financewithmanks"');
+    expect(mm.html).toContain("@financewithmanks");
+    expect(mm.text).toContain("Instagram (@financewithmanks): https://www.instagram.com/financewithmanks");
+    const na = signatureFor("na", { signature: sig() }).html;
+    expect(na).toContain('href="https://www.instagram.com/mankinfinance"');
+    expect(na).not.toContain("financewithmanks");
   });
 
   it("gives the booking line only to a broker with a calendar", () => {

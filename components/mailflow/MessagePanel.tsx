@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CircleAlert, FlaskConical } from "lucide-react";
+import { CircleAlert, FlaskConical, Monitor, Smartphone } from "lucide-react";
 import { previewEmail } from "@/lib/campaigns/preview";
 import type { SignatureSettings } from "@/lib/mailflow/settings";
 import { MIN_AUDIENCE_FOR_TEST, testGroupSize } from "@/lib/campaigns/ab-test";
@@ -108,7 +108,7 @@ export function MessagePanel({
   function insertField(field: string) {
     const token = `{{${field}}}`;
     if (mode !== "text") {
-      setMode("blocks");
+      if (mode !== "split") setMode("blocks");
       // After the switch renders, if it was on Preview.
       requestAnimationFrame(() => blocksRef.current?.insertText(token));
       return;
@@ -241,6 +241,33 @@ export function MessagePanel({
             appUrl={appUrl}
             invalid={hasError}
           />
+        )}
+        {mode === "split" && (
+          /* Write on the left, see it on the right, as you type. */
+          <div className="grid gap-3 xl:grid-cols-2">
+            <div className="min-w-0">
+              <BlockEditor
+                ref={blocksRef}
+                value={body}
+                onChange={(next) => onChange({ body: next })}
+                images={images}
+                appUrl={appUrl}
+                invalid={hasError}
+              />
+            </div>
+            <div className="min-w-0 xl:sticky xl:top-2 xl:self-start">
+              <EmailPreview
+                subject={subject}
+                preheader={preheader}
+                body={body}
+                brokerId={fromBrokerId}
+                fromName={brokers.find((b) => b.id === fromBrokerId)?.name ?? ""}
+                signature={signature}
+                postalAddress={postalAddress}
+                compact
+              />
+            </div>
+          </div>
         )}
         <textarea
           hidden={mode !== "text"}
@@ -507,9 +534,14 @@ function AbTestField({
   );
 }
 
-type BodyMode = "blocks" | "text" | "preview";
+type BodyMode = "blocks" | "split" | "text" | "preview";
 
-const MODE_LABEL: Record<BodyMode, string> = { blocks: "Blocks", text: "Text", preview: "Preview" };
+const MODE_LABEL: Record<BodyMode, string> = {
+  blocks: "Blocks",
+  split: "Side by side",
+  text: "Text",
+  preview: "Preview",
+};
 
 function ModeSwitch({
   mode,
@@ -524,7 +556,7 @@ function ModeSwitch({
       aria-label="Body view"
       className="flex rounded-md border border-hairline bg-paper p-0.5"
     >
-      {(["blocks", "text", "preview"] as const).map((m) => (
+      {(["blocks", "split", "text", "preview"] as const).map((m) => (
         <button
           key={m}
           type="button"
@@ -563,6 +595,7 @@ function EmailPreview({
   fromName,
   signature,
   postalAddress,
+  compact = false,
 }: {
   subject: string;
   preheader: string;
@@ -571,46 +604,112 @@ function EmailPreview({
   fromName: string;
   signature?: SignatureSettings;
   postalAddress?: string;
+  /** Beside the editor: starts on the phone view, and scales a desktop
+   *  view down to fit its narrower column. */
+  compact?: boolean;
 }) {
   const rendered = React.useMemo(
     () => previewEmail({ subject, preheader, body, brokerId, signature, postalAddress }),
     [subject, preheader, body, brokerId, signature, postalAddress],
   );
+  const [device, setDevice] = React.useState<"desktop" | "phone">(compact ? "phone" : "desktop");
   const frameRef = React.useRef<HTMLIFrameElement>(null);
+  const boxRef = React.useRef<HTMLDivElement>(null);
   const [height, setHeight] = React.useState(480);
+  const [boxWidth, setBoxWidth] = React.useState(0);
 
-  function fit() {
+  /* The email is laid out at the width a reader sees it (640px on a
+     computer, 375px on a phone) and scaled down if the column is
+     narrower, so the preview wraps exactly as the real thing does. */
+  const frameWidth = device === "phone" ? 375 : 640;
+  const scale = boxWidth > 0 ? Math.min(1, (boxWidth - (device === "phone" ? 24 : 0)) / frameWidth) : 1;
+
+  React.useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => setBoxWidth(entry.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const fit = React.useCallback(() => {
     const doc = frameRef.current?.contentDocument;
-    if (doc?.body) setHeight(Math.max(240, doc.documentElement.scrollHeight + 8));
-  }
+    if (!doc?.body) return;
+    /* Phone mail apps shrink an email laid out wider than the screen
+       until it fits; do the same, so the phone view looks like a phone. */
+    doc.body.style.zoom = "";
+    const wide = doc.documentElement.scrollWidth;
+    if (wide > frameWidth + 1) doc.body.style.zoom = String(frameWidth / wide);
+    setHeight(Math.max(240, doc.documentElement.scrollHeight + 8));
+  }, [frameWidth]);
+  /* Re-measure after every change, once the frame has re-rendered. */
+  React.useEffect(() => {
+    const t = setTimeout(fit, 60);
+    return () => clearTimeout(t);
+  }, [rendered.html, fit]);
 
   return (
-    <div className="overflow-hidden rounded-md border border-hairline bg-surface">
-      <div className="space-y-0.5 border-b border-hairline bg-paper px-4 py-2.5 text-[12px]">
-        <div className="truncate">
-          <span className="text-ink-faint">From </span>
-          <span className="text-ink-soft">{fromName}</span>
+    <div className="overflow-hidden rounded-xl border border-hairline bg-surface">
+      <div className="flex items-start gap-3 border-b border-hairline bg-paper px-4 py-2.5 text-[12px]">
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <div className="truncate">
+            <span className="text-ink-faint">From </span>
+            <span className="text-ink-soft">{fromName}</span>
+          </div>
+          <div className="truncate">
+            <span className="text-ink-faint">Subject </span>
+            <span className="font-semibold text-ink">{rendered.subject || "(no subject)"}</span>
+            {preheader.trim() && (
+              <span className="text-ink-mute"> &ndash; {previewFieldsText(preheader, rendered)}</span>
+            )}
+          </div>
         </div>
-        <div className="truncate">
-          <span className="text-ink-faint">Subject </span>
-          <span className="font-semibold text-ink">{rendered.subject || "(no subject)"}</span>
-          {preheader.trim() && (
-            <span className="text-ink-mute"> &ndash; {previewFieldsText(preheader, rendered)}</span>
-          )}
+        <div className="flex shrink-0 rounded-md border border-hairline bg-surface p-0.5" role="tablist" aria-label="Preview size">
+          {(
+            [
+              ["desktop", Monitor, "Computer"],
+              ["phone", Smartphone, "Phone"],
+            ] as const
+          ).map(([d, Icon, label]) => (
+            <button
+              key={d}
+              type="button"
+              role="tab"
+              aria-selected={device === d}
+              aria-label={label}
+              title={label}
+              onClick={() => setDevice(d)}
+              className={`mf-quiet flex h-6 w-7 items-center justify-center rounded-[5px] transition-colors ${
+                device === d ? "bg-brand text-white" : "text-ink-mute hover:text-ink"
+              }`}
+            >
+              <Icon size={13} strokeWidth={1.8} />
+            </button>
+          ))}
         </div>
       </div>
-      <iframe
-        ref={frameRef}
-        title="Email preview"
-        sandbox="allow-same-origin"
-        srcDoc={`<!doctype html><html><head><meta charset="utf-8"><base target="_blank"><style>body{margin:0;padding:16px;background:#ffffff}</style></head><body>${rendered.html}</body></html>`}
-        onLoad={fit}
-        className="block w-full border-0"
-        style={{ height }}
-      />
+      <div
+        ref={boxRef}
+        className={device === "phone" ? "flex justify-center bg-[#eef0f6] px-3 py-4" : ""}
+      >
+        <div
+          className={device === "phone" ? "overflow-hidden rounded-[28px] border-[6px] border-[#1b2050] bg-white shadow-[0_18px_40px_-18px_rgba(16,21,74,0.5)]" : ""}
+          style={{ width: frameWidth * scale, height: height * scale }}
+        >
+          <iframe
+            ref={frameRef}
+            title="Email preview"
+            sandbox="allow-same-origin"
+            srcDoc={`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><base target="_blank"><style>body{margin:0;padding:${device === "phone" ? 12 : 16}px;background:#ffffff}img{max-width:100%;height:auto}</style></head><body>${rendered.html}</body></html>`}
+            onLoad={fit}
+            className="block border-0"
+            style={{ width: frameWidth, height, transform: `scale(${scale})`, transformOrigin: "top left" }}
+          />
+        </div>
+      </div>
       <p className="border-t border-hairline bg-paper px-4 py-2 text-[11px] text-ink-mute">
-        Shown for an example client, Sarah Chen at Westpac. Each person gets
-        their own details, and links are live only in the real email.
+        Shown for an example client, Sarah Chen at Westpac. Each person gets their own details, and links are live
+        only in the real email.
       </p>
     </div>
   );

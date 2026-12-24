@@ -149,6 +149,13 @@ const DEFAULT_ICONS = {
 const DEFAULT_PHOTOS: Record<string, string> = {
   mm: `${SIGNATURE_ASSETS}michael-mankin.png`,
 };
+/* The firm's Instagram, in every signature unless Settings names another. */
+const DEFAULT_INSTAGRAM = "https://www.instagram.com/mankinfinance";
+/* A broker's own page, as a handle beside the firm's icons, so the row
+   never shows two identical Instagram icons. */
+const PERSONAL_INSTAGRAM: Record<string, { handle: string; url: string }> = {
+  mm: { handle: "@financewithmanks", url: "https://www.instagram.com/financewithmanks" },
+};
 
 export function signatureFor(
   brokerId: string,
@@ -166,7 +173,7 @@ export function signatureFor(
   const awards = own.length > 0 ? own : DEFAULT_AWARDS;
 
   const socials = [
-    { name: "Instagram", url: sig.instagramUrl, icon: sig.instagramIconUrl.trim() || DEFAULT_ICONS.instagram },
+    { name: "Instagram", url: sig.instagramUrl.trim() || DEFAULT_INSTAGRAM, icon: sig.instagramIconUrl.trim() || DEFAULT_ICONS.instagram },
     { name: "LinkedIn", url: sig.linkedinUrl, icon: sig.linkedinIconUrl.trim() || DEFAULT_ICONS.linkedin },
   ].filter((s) => s.url.trim());
 
@@ -181,6 +188,7 @@ export function signatureFor(
     ...(sig.websiteUrl ? [`${glyph("&#127760;")}${a(sig.websiteUrl, displayUrl(sig.websiteUrl))}`] : []),
   ];
 
+  const personal = PERSONAL_INSTAGRAM[member.id];
   const socialCell =
     socials.length === 0
       ? ""
@@ -190,7 +198,11 @@ export function signatureFor(
               ? `<a href="${escapeHtml(s.url)}" style="text-decoration:none;"><img src="${escapeHtml(s.icon)}" width="36" height="36" alt="${s.name}" style="border:0;width:36px;height:36px;vertical-align:middle;"></a>`
               : a(s.url, s.name),
           )
-          .join("&nbsp;&nbsp;")}</div>`;
+          .join("&nbsp;&nbsp;")}${
+          personal
+            ? `&nbsp;&nbsp;<a href="${escapeHtml(personal.url)}" style="color:${LINK_BLUE};text-decoration:none;font-size:13px;vertical-align:middle;">${escapeHtml(personal.handle)}</a>`
+            : ""
+        }</div>`;
 
   const bookingLine =
     bookingUrl && sig.bookingLabel
@@ -256,6 +268,7 @@ export function signatureFor(
     member.email,
     ...(sig.websiteUrl ? [displayUrl(sig.websiteUrl)] : []),
     ...socials.map((s) => `${s.name}: ${s.url}`),
+    ...(personal ? [`Instagram (${personal.handle}): ${personal.url}`] : []),
     ...(bookingUrl && sig.bookingLabel ? [`${sig.bookingLabel}: ${bookingUrl}`] : []),
     ...(address ? ["", address] : []),
     ...(sig.disclaimer ? ["", sig.disclaimer] : []),

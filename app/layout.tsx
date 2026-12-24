@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Newsreader, Manrope, JetBrains_Mono } from "next/font/google";
 import { PwaInstaller } from "@/components/PwaInstaller";
 import "./globals.css";
+import { THEME_SCRIPT } from "@/lib/theme";
 
 const newsreader = Newsreader({
   subsets: ["latin"],
@@ -62,7 +63,13 @@ export default function RootLayout({
     <html
       lang="en-AU"
       className={`${newsreader.variable} ${manrope.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      data-theme="light"
+      suppressHydrationWarning
     >
+      <head>
+        {/* Light or dark, before first paint (lib/theme.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col">
         {children}
         <PwaInstaller />
