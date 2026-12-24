@@ -54,8 +54,7 @@ export function SurveyControls({
             type="button"
             disabled={pending}
             onClick={() => run(() => setSurveyStatusAction(id, "live"))}
-            className="mf-quiet h-[30px] rounded-md px-3 text-[12px] font-bold transition-colors disabled:opacity-50"
-            style={{ backgroundColor: "#e3ad4b", color: "#2c1d02" }}
+            className="mf-quiet h-[30px] rounded-md px-3 text-[12px] font-bold transition-colors disabled:opacity-50 mf-btn-gold"
           >
             {status === "closed" ? "Reopen" : "Open it"}
           </button>

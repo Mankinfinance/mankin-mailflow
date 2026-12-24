@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { currentBroker } from "@/lib/auth/current-broker";
-import { canUseMailflow, isUserDisabled } from "@/lib/auth/permissions";
+import { canUseMailflow, isUserDisabled, mailflowRole } from "@/lib/auth/permissions";
+import { CommandPalette, type CommandRecord } from "@/components/mailflow/CommandPalette";
+import { repos } from "@/lib/db/repos";
 import { MailflowAssistant } from "@/components/mailflow/Assistant";
 import { NativeAppChrome } from "@/components/mailflow/NativeAppChrome";
 
@@ -30,9 +32,30 @@ export default async function MailflowLayout({
   /* LoanFlow admins, and anyone given Mailflow in its Settings. */
   if (!(await canUseMailflow(broker.id))) redirect("/no-access");
 
+  /* What the command bar can jump to. Never allowed to stop the page
+     loading: on a failure it simply offers screens and actions. */
+  const isAdmin = (await mailflowRole(broker.id)) === "admin";
+  const records = async (
+    list: () => Promise<Array<{ id: string; name: string; status: string; updatedAt: Date }>>,
+  ): Promise<CommandRecord[]> => {
+    try {
+      return (await list())
+        .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+        .slice(0, 60)
+        .map(({ id, name, status }) => ({ id, name, status }));
+    } catch {
+      return [];
+    }
+  };
+  const [campaigns, sequences] = await Promise.all([
+    records(() => repos().campaign.list()),
+    records(() => repos().automation.list()),
+  ]);
+
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-paper">
+    <div className="mf-canvas flex h-screen w-full overflow-hidden">
       {children}
+      <CommandPalette isAdmin={isAdmin} campaigns={campaigns} sequences={sequences} />
       {/* In the layout, which stays mounted across navigation, so a
           question asked on one screen is still there on the next. */}
       <MailflowAssistant firstName={broker.name.split(" ")[0] || broker.name} />

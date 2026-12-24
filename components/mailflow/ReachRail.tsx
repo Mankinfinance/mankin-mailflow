@@ -75,7 +75,7 @@ export function ReachRail({
     <div className="flex w-full flex-col gap-3.5 self-start lg:sticky lg:top-3.5 lg:w-[320px] lg:shrink-0">
       {/* ── Card 1: the count and its arithmetic ── */}
       <section
-        className="overflow-hidden rounded-[10px] border border-hairline bg-surface"
+        className="overflow-hidden rounded-[14px] border border-black/[0.06] bg-surface"
         style={{ boxShadow: "var(--shadow-card)" }}
       >
         <div
@@ -180,7 +180,7 @@ export function ReachRail({
 
       {/* ── Card 2: send ── */}
       <section
-        className="rounded-[10px] border border-hairline bg-surface px-3.5 py-3.5"
+        className="rounded-[14px] border border-black/[0.06] bg-surface px-3.5 py-3.5"
         style={{ boxShadow: "var(--shadow-card)" }}
       >
         <label className="mb-1 block text-[11.5px] font-semibold text-ink-soft">
@@ -364,7 +364,7 @@ function SendButton({
     ? { backgroundColor: "#e0ddd5", color: "#9a9791" }
     : empty
       ? { backgroundColor: "#eceae4", color: "#a5a8b0" }
-      : { backgroundColor: "#e3ad4b", color: "#2c1d02" };
+      : undefined;
 
   const label = ask
     ? empty
@@ -382,7 +382,7 @@ function SendButton({
       onClick={onClick}
       disabled={disabled}
       style={style}
-      className="mf-quiet h-11 w-full rounded-lg text-[13.5px] font-bold transition-colors"
+      className={`mf-quiet h-11 w-full rounded-xl text-[13.5px] font-bold transition-colors ${style ? "" : "mf-btn-gold"}`}
     >
       {pending ? "Working…" : label}
     </button>

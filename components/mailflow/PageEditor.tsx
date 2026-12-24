@@ -227,8 +227,7 @@ export function PageEditor({ page, forms, appUrl }: PageEditorProps) {
                     else setStatus({ tone: "error", text: result.error });
                   })
                 }
-                className="mf-quiet h-[34px] rounded-md text-[12.5px] font-bold transition-colors disabled:opacity-50"
-                style={{ backgroundColor: "#e3ad4b", color: "#2c1d02" }}
+                className="mf-quiet h-[34px] rounded-md text-[12.5px] font-bold transition-colors disabled:opacity-50 mf-btn-gold"
               >
                 Publish
               </button>

@@ -82,7 +82,7 @@ export function FormGallery({ activeType }: { activeType: FormType | "all" }) {
   if (naming) {
     return (
       <div
-        className="max-w-[520px] rounded-[10px] border border-hairline bg-surface px-4 py-4"
+        className="max-w-[520px] rounded-[14px] border border-black/[0.06] bg-surface px-4 py-4"
         style={{ boxShadow: "var(--shadow-card)" }}
       >
         <h3
@@ -106,8 +106,7 @@ export function FormGallery({ activeType }: { activeType: FormType | "all" }) {
             type="button"
             disabled={pending}
             onClick={create}
-            className="mf-quiet h-[34px] rounded-md px-3.5 text-[12.5px] font-bold transition-colors disabled:opacity-50"
-            style={{ backgroundColor: "#e3ad4b", color: "#2c1d02" }}
+            className="mf-quiet h-[34px] rounded-md px-3.5 text-[12.5px] font-bold transition-colors disabled:opacity-50 mf-btn-gold"
           >
             {pending ? "Creating…" : "Create form"}
           </button>
@@ -189,7 +188,7 @@ export function FormGallery({ activeType }: { activeType: FormType | "all" }) {
           {visible.map((template) => (
             <div
               key={template.id}
-              className="flex flex-col rounded-[10px] border border-hairline bg-surface p-3"
+              className="mf-lift flex flex-col rounded-[14px] border border-black/[0.06] bg-surface p-3"
               style={{ boxShadow: "var(--shadow-card)" }}
             >
               <FormPreview
@@ -220,8 +219,7 @@ export function FormGallery({ activeType }: { activeType: FormType | "all" }) {
               <button
                 type="button"
                 onClick={() => begin(template.id, template.type, template.name)}
-                className="mf-quiet mt-3 h-[30px] rounded-md text-[12px] font-semibold text-white transition-opacity hover:opacity-90"
-                style={{ backgroundColor: "#161461" }}
+                className="mf-quiet mt-3 h-[30px] rounded-md text-[12px] font-semibold mf-btn-navy"
               >
                 Use this template
               </button>

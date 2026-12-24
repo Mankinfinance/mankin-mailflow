@@ -229,7 +229,7 @@ export function SubscriberTable({
         )}
 
         {/* ── Table ── */}
-        <div className="min-h-0 flex-1 overflow-auto rounded-[10px] border border-hairline bg-surface">
+        <div className="min-h-0 flex-1 overflow-auto rounded-[14px] border border-black/[0.06] bg-surface">
           <table className="w-full">
             <thead className="sticky top-0 z-10">
               <tr style={{ backgroundColor: "var(--color-paper-warm)" }}>

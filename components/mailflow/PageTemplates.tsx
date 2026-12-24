@@ -47,7 +47,7 @@ export function PageTemplates() {
         {PAGE_TEMPLATES.map((template) => (
           <div
             key={template.id}
-            className="flex flex-col rounded-[10px] border border-hairline bg-surface p-3"
+            className="mf-lift flex flex-col rounded-[14px] border border-black/[0.06] bg-surface p-3"
             style={{ boxShadow: "var(--shadow-card)" }}
           >
             {/* Block-structure sketch: flat rectangles in the shape the
@@ -101,8 +101,7 @@ export function PageTemplates() {
               type="button"
               disabled={pending}
               onClick={() => use(template.id)}
-              className="mf-quiet mt-3 h-[30px] rounded-md text-[12px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-              style={{ backgroundColor: "#161461" }}
+              className="mf-quiet mt-3 h-[30px] rounded-md text-[12px] font-semibold mf-btn-navy disabled:opacity-50"
             >
               Use this template
             </button>

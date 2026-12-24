@@ -86,7 +86,7 @@ export function SuppressionRegister({
     <div className="space-y-3.5">
       {/* ── Add by hand ── */}
       <section
-        className="rounded-[10px] border border-hairline bg-surface px-3.5 py-3.5"
+        className="rounded-[14px] border border-black/[0.06] bg-surface px-3.5 py-3.5"
         style={{ boxShadow: "var(--shadow-card)" }}
       >
         <Eyebrow className="mb-2.5">Add by hand</Eyebrow>
@@ -111,8 +111,7 @@ export function SuppressionRegister({
           <button
             type="submit"
             disabled={pending}
-            className="mf-quiet h-[34px] rounded-md px-3.5 text-[12.5px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-            style={{ backgroundColor: "#161461" }}
+            className="mf-quiet h-[34px] rounded-md px-3.5 text-[12.5px] font-semibold mf-btn-navy disabled:opacity-50"
           >
             Add to register
           </button>
@@ -194,7 +193,7 @@ export function SuppressionRegister({
         </div>
       ) : (
         <section
-          className="overflow-hidden rounded-[10px] border border-hairline bg-surface"
+          className="overflow-hidden rounded-[14px] border border-black/[0.06] bg-surface"
           style={{ boxShadow: "var(--shadow-card)" }}
         >
           <table className="w-full">

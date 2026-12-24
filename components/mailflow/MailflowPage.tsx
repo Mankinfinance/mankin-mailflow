@@ -1,4 +1,5 @@
 import { cn } from "@/lib/cn";
+import { CountUp } from "./CountUp";
 
 /**
  * The page furniture every Mailflow screen shares: the content column's
@@ -22,8 +23,8 @@ export function MailflowContent({
       // Pull-to-refresh in the mobile app looks for this (NativeAppChrome).
       data-mf-scroll=""
       className={cn(
-        // pb clears the floating "Ask Mailflow" button.
-        "flex-1 overflow-y-auto px-4 pb-[calc(96px+env(safe-area-inset-bottom))] pt-[22px] sm:px-6",
+        // pb clears the floating "Ask Mailflow" button. Its sections rise in.
+        "mf-stagger flex-1 overflow-y-auto px-4 pb-[calc(96px+env(safe-area-inset-bottom))] pt-6 sm:px-8",
         className,
       )}
     >
@@ -43,15 +44,15 @@ export function PageTitle({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="mb-[22px] flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
       <div className="min-w-0">
         <h1
-          className="text-[20px] leading-tight text-brand-deep"
-          style={{ fontFamily: "var(--font-display)", fontWeight: 500, letterSpacing: "-0.015em" }}
+          className="bg-gradient-to-br from-[#0f1446] via-[#1c2566] to-[#3d4aa0] bg-clip-text text-[27px] leading-[1.15] text-transparent"
+          style={{ fontFamily: "var(--font-display)", fontWeight: 500, letterSpacing: "-0.02em" }}
         >
           {title}
         </h1>
-        {context && <p className="mt-1 text-[11px] text-ink-mute">{context}</p>}
+        {context && <p className="mt-1.5 text-[12px] text-ink-mute">{context}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -91,8 +92,8 @@ export function Card({
   return (
     <section
       className={cn(
-        "rounded-[10px] border border-hairline bg-surface",
-        padded && "px-3.5 py-3.5",
+        "rounded-[14px] border border-white/70 bg-surface/95",
+        padded && "px-4 py-4",
         className,
       )}
       style={{ boxShadow: "var(--shadow-card)" }}
@@ -117,7 +118,7 @@ export function StatGrid({
   return (
     <div
       // Two to a row on a phone, all of them from md up.
-      className="grid grid-cols-2 gap-px overflow-hidden rounded-lg md:[grid-template-columns:repeat(var(--stat-cols),minmax(0,1fr))]"
+      className="grid grid-cols-2 gap-px overflow-hidden rounded-[12px] md:[grid-template-columns:repeat(var(--stat-cols),minmax(0,1fr))]"
       style={
         {
           "--stat-cols": columns,
@@ -146,13 +147,20 @@ export function StatTile({
   note?: string;
 }) {
   return (
-    <div className="bg-surface px-3.5 py-[11px]">
+    <div className="group relative bg-surface px-4 py-3.5 transition-colors hover:bg-[#fbfaf7]">
+      {tone && (
+        <span
+          aria-hidden
+          className="absolute inset-x-4 top-0 h-[2px] rounded-b-full opacity-70"
+          style={{ backgroundColor: tone }}
+        />
+      )}
       <Eyebrow>{label}</Eyebrow>
       <div
-        className="mt-1 text-[24px] font-semibold leading-none tabular-nums"
+        className="mt-1.5 text-[28px] font-semibold leading-none tracking-[-0.02em] tabular-nums"
         style={{ color: tone ?? "var(--color-ink)" }}
       >
-        {value}
+        <CountUp value={value} />
         {suffix && (
           <span className="ml-0.5 text-[15px] font-normal text-ink-mute">
             {suffix}

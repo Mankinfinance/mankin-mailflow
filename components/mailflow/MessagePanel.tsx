@@ -353,7 +353,7 @@ export function PanelShell({
 }) {
   return (
     <section
-      className="rounded-[10px] border border-hairline bg-surface px-3.5 py-3.5"
+      className="rounded-[14px] border border-black/[0.06] bg-surface px-3.5 py-3.5"
       style={{ boxShadow: "var(--shadow-card)" }}
     >
       <div className="mb-3 flex items-center gap-2 border-b border-hairline pb-2.5">

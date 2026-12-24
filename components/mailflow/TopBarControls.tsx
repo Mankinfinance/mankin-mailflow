@@ -1,11 +1,28 @@
 "use client";
 
 import * as React from "react";
-import { ChevronDown, CircleHelp, Download, LayoutGrid, LogOut } from "lucide-react";
+import { ChevronDown, CircleHelp, Download, LayoutGrid, LogOut, Search } from "lucide-react";
 import { signOutAction } from "@/lib/auth/actions";
 import { LOANFLOW_URL } from "@/lib/loanflow-url";
 import { platform, promptInstall, useInstallState } from "@/lib/pwa-install";
 import { OPEN_ASSISTANT_EVENT } from "./Assistant";
+import { OPEN_COMMAND_EVENT } from "./CommandPalette";
+
+/** Opens the command bar: on a phone, where the sidebar's search box is
+ *  tucked away in the menu, and alongside it from md up. */
+export function SearchButton() {
+  return (
+    <button
+      type="button"
+      onClick={() => window.dispatchEvent(new Event(OPEN_COMMAND_EVENT))}
+      aria-label="Search or jump to"
+      title="Search or jump to (⌘K)"
+      className="mf-quiet flex h-8 w-8 items-center justify-center rounded-lg text-ink-mute transition-colors hover:bg-black/[0.05] hover:text-ink"
+    >
+      <Search size={16} strokeWidth={1.75} />
+    </button>
+  );
+}
 
 /** Help opens the assistant, which knows every screen by name. */
 export function HelpButton() {

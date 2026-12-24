@@ -166,8 +166,7 @@ export function MailflowAssistant({ firstName }: { firstName: string }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="mf-quiet fixed bottom-[calc(20px+env(safe-area-inset-bottom))] right-5 z-40 flex h-11 items-center gap-2 rounded-full px-4 text-[13px] font-bold shadow-lg transition-transform hover:-translate-y-0.5"
-        style={{ backgroundColor: "#161461", color: "#ffffff" }}
+        className="mf-btn-navy fixed bottom-[calc(20px+env(safe-area-inset-bottom))] right-5 z-40 flex h-11 items-center gap-2 rounded-full px-4 text-[13px] font-bold ring-1 ring-white/10"
         aria-label="Ask the Mailflow assistant"
       >
         <Sparkles size={15} strokeWidth={2} style={{ color: "#e3ad4b" }} />

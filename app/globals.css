@@ -93,15 +93,23 @@
 
   /* Radius */
   --radius-sm: 6px;
-  --radius-md: 10px;
+  --radius-md: 12px;
   --radius-lg: 16px;
   --radius-xl: 22px;
 
   /* Shadow */
   /* Mailflow card shadow — warm-tinted, never grey. Cards sit on
      hairlines more than shadows. */
-  --shadow-card: 0 1px 2px rgba(120, 96, 48, 0.06),
-                 0 8px 24px rgba(120, 96, 48, 0.04);
+  --shadow-card: 0 0 0 1px rgba(24, 28, 72, 0.035),
+                 0 1px 2px rgba(24, 28, 72, 0.05),
+                 0 10px 30px -12px rgba(24, 28, 72, 0.12);
+  --shadow-card-hover: 0 0 0 1px rgba(24, 28, 72, 0.05),
+                 0 2px 4px rgba(24, 28, 72, 0.06),
+                 0 18px 40px -14px rgba(24, 28, 72, 0.22);
+  --shadow-glow-gold: 0 6px 20px -6px rgba(214, 152, 46, 0.55),
+                 inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  --shadow-glow-navy: 0 8px 24px -8px rgba(28, 37, 102, 0.55),
+                 inset 0 1px 0 rgba(255, 255, 255, 0.12);
   --shadow-toast: 0 6px 22px rgba(90, 72, 40, 0.14);
   --shadow-sm: 0 1px 2px oklch(20% 0.02 80 / 0.05);
   --shadow-md: 0 6px 24px -8px oklch(20% 0.02 80 / 0.12),
@@ -131,6 +139,14 @@
     color: var(--color-ink);
     font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
   }
+  ::selection {
+    background: rgba(65, 81, 168, 0.18);
+  }
+  /* One focus ring everywhere a keyboard lands. */
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid rgba(65, 81, 168, 0.55);
+    outline-offset: 2px;
+  }
   /* Display serif helper for headings — opt in via .serif or font-display */
   .serif {
     font-family: var(--font-display), Cambria, Georgia, serif;
@@ -143,10 +159,30 @@
 }
 
 /* ---------------------------------------------------------------------------
-   Mailflow motion — quiet by policy. Exactly two things animate in the whole
-   module: the "sending" status dot, and the reach-count skeleton while the
-   audience re-counts. Both stop under prefers-reduced-motion.
+   Mailflow motion. Short, eased, and only where it explains something: a
+   screen arriving, a card you can open, a number settling, something that
+   is loading. Everything here stops under prefers-reduced-motion.
 --------------------------------------------------------------------------- */
+
+@keyframes mf-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes mf-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes mf-pop {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes mf-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(2%, -3%, 0) scale(1.06); }
+}
 
 @keyframes mf-pulse {
   0%, 100% { opacity: 0.35; }
@@ -173,12 +209,134 @@
     transition-duration: 220ms;
     transition-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
   }
+
+  /* The content area's backdrop: warm paper with two soft light pools,
+     navy top left and gold top right, fixed so it doesn't scroll. */
+  .mf-canvas {
+    background-color: var(--color-paper);
+    background-image:
+      radial-gradient(900px 420px at 8% -10%, rgba(65, 81, 168, 0.09), transparent 70%),
+      radial-gradient(700px 380px at 100% -6%, rgba(227, 173, 75, 0.12), transparent 70%);
+    background-attachment: fixed;
+  }
+
+  /* A screen's sections rise in, one after another. */
+  .mf-stagger > * {
+    animation: mf-rise 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .mf-stagger > *:nth-child(2) { animation-delay: 40ms; }
+  .mf-stagger > *:nth-child(3) { animation-delay: 80ms; }
+  .mf-stagger > *:nth-child(4) { animation-delay: 120ms; }
+  .mf-stagger > *:nth-child(5) { animation-delay: 160ms; }
+  .mf-stagger > *:nth-child(6) { animation-delay: 200ms; }
+  .mf-stagger > *:nth-child(n + 7) { animation-delay: 240ms; }
+
+  .mf-pop { animation: mf-pop 180ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .mf-fade { animation: mf-fade 220ms ease-out both; }
+
+  /* Cards you can click lift towards the pointer. */
+  .mf-lift {
+    transition: transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 220ms cubic-bezier(0.2, 0.7, 0.2, 1),
+      border-color 220ms;
+  }
+  .mf-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-card-hover) !important;
+  }
+  .mf-lift:active { transform: translateY(0); }
+
+  /* The two call-to-action fills. */
+  .mf-btn-gold {
+    background-image: linear-gradient(180deg, #f2c46b 0%, #e3ad4b 55%, #d89b35 100%);
+    color: #2c1d02;
+    box-shadow: var(--shadow-glow-gold);
+    transition: transform 160ms cubic-bezier(0.2, 0.7, 0.2, 1), filter 160ms, box-shadow 160ms;
+  }
+  .mf-btn-gold:hover { filter: brightness(1.04) saturate(1.05); transform: translateY(-1px); }
+  .mf-btn-gold:active { transform: translateY(0) scale(0.98); }
+  .mf-btn-navy {
+    background-image: linear-gradient(180deg, #2b3683 0%, #1c2566 60%, #151c52 100%);
+    color: #fff;
+    box-shadow: var(--shadow-glow-navy);
+    transition: transform 160ms cubic-bezier(0.2, 0.7, 0.2, 1), filter 160ms;
+  }
+  .mf-btn-navy:hover { filter: brightness(1.12); transform: translateY(-1px); }
+  .mf-btn-navy:active { transform: translateY(0) scale(0.98); }
+
+  /* The sidebar: deep navy with a slow light drifting behind it. */
+  .mf-rail {
+    position: relative;
+    isolation: isolate;
+    background: linear-gradient(180deg, #161d5a 0%, #10154a 48%, #0b0f38 100%);
+    color: rgba(255, 255, 255, 0.86);
+  }
+  .mf-rail::before {
+    content: "";
+    position: absolute;
+    inset: -20% -40% auto -40%;
+    height: 60%;
+    z-index: -1;
+    background: radial-gradient(closest-side, rgba(116, 132, 255, 0.28), transparent 70%);
+    animation: mf-drift 18s ease-in-out infinite;
+    pointer-events: none;
+  }
+  .mf-rail::after {
+    content: "";
+    position: absolute;
+    inset: auto -30% -10% -30%;
+    height: 40%;
+    z-index: -1;
+    background: radial-gradient(closest-side, rgba(240, 194, 106, 0.12), transparent 70%);
+    pointer-events: none;
+  }
+
+  /* Frosted top bar. */
+  .mf-glass {
+    background: rgba(255, 255, 255, 0.72);
+    backdrop-filter: saturate(1.6) blur(14px);
+    -webkit-backdrop-filter: saturate(1.6) blur(14px);
+  }
+
+  .mf-kbd {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    border-radius: 5px;
+    border: 1px solid var(--color-hairline);
+    background: var(--color-surface);
+    padding: 0 5px;
+    font-size: 10.5px;
+    line-height: 18px;
+    color: var(--color-ink-mute);
+    font-family: var(--font-sans), system-ui, sans-serif;
+  }
 }
+
+
+/* Outside any layer on purpose: Tailwind's utilities sit in a later
+   layer than components, so only unlayered rules can override them. */
+/* Screen footers were drawn for a white rail; on the navy one their
+   light boxes and dark text are turned inside out. */
+.mf-rail-footer :is(.bg-paper, .bg-surface, .bg-paper-warm) { background-color: rgba(255, 255, 255, 0.06); }
+.mf-rail-footer a:hover, .mf-rail-footer :is(.hover\:bg-paper-warm):hover { background-color: rgba(255, 255, 255, 0.1); }
+.mf-rail-footer :is(.border-hairline, .border-hairline-soft) { border-color: rgba(255, 255, 255, 0.12); }
+.mf-rail-footer :is(.text-ink, .text-ink-soft, .text-brand, .text-brand-deep) { color: rgba(255, 255, 255, 0.88); }
+.mf-rail-footer :is(.text-ink-mute, .text-ink-faint) { color: rgba(255, 255, 255, 0.55); }
+
 
 @media (prefers-reduced-motion: reduce) {
   .mf-pulse,
-  .mf-shimmer {
+  .mf-shimmer,
+  .mf-stagger > *,
+  .mf-pop,
+  .mf-fade,
+  .mf-rail::before {
     animation: none;
+  }
+  .mf-lift:hover,
+  .mf-btn-gold:hover,
+  .mf-btn-navy:hover {
+    transform: none;
   }
   .mf-shimmer {
     background-image: none;

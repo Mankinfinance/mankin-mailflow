@@ -50,7 +50,7 @@ export function SurveyGallery({ surveys }: { surveys: SurveySummary[] }) {
       {surveys.length > 0 && (
         <div>
           <Eyebrow className="mb-2">Running</Eyebrow>
-          <div className="overflow-hidden rounded-[10px] border border-hairline bg-surface">
+          <div className="overflow-hidden rounded-[14px] border border-black/[0.06] bg-surface">
             <table className="w-full">
               <thead>
                 <tr style={{ backgroundColor: "var(--color-paper-warm)" }}>
@@ -110,7 +110,7 @@ export function SurveyGallery({ surveys }: { surveys: SurveySummary[] }) {
           {SURVEY_TEMPLATES.map((t) => (
             <div
               key={t.id}
-              className="flex flex-col rounded-[10px] border border-hairline bg-surface px-4 py-3.5"
+              className="mf-lift flex flex-col rounded-[14px] border border-black/[0.06] bg-surface px-4 py-3.5"
               style={{ boxShadow: "var(--shadow-card)" }}
             >
               <div className="flex items-center gap-1.5">
@@ -158,8 +158,7 @@ export function SurveyGallery({ surveys }: { surveys: SurveySummary[] }) {
                     setName(t.name);
                     setError(null);
                   }}
-                  className="mf-quiet mt-auto h-[30px] w-full shrink-0 rounded-md text-[12px] font-semibold text-white transition-opacity hover:opacity-90"
-                  style={{ backgroundColor: "#161461" }}
+                  className="mf-quiet mt-auto h-[30px] w-full shrink-0 rounded-md text-[12px] font-semibold mf-btn-navy"
                 >
                   Use this template
                 </button>

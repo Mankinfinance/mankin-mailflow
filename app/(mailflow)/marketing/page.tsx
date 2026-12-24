@@ -1,5 +1,6 @@
 import { mailflowRole } from "@/lib/auth/permissions";
 import Link from "next/link";
+import { DashboardHero } from "@/components/mailflow/DashboardHero";
 import { ArrowRight, History } from "lucide-react";
 import {
   MailflowNav,
@@ -10,7 +11,6 @@ import {
   Card,
   Eyebrow,
   MailflowContent,
-  PageTitle,
   StatGrid,
   StatTile,
 } from "@/components/mailflow/MailflowPage";
@@ -231,9 +231,13 @@ export default async function MailflowDashboard() {
           createLabel="Create"
         />
         <MailflowContent>
-          <PageTitle
-            title="Dashboard"
-            context={`${contactable.size} contactable · ${campaigns.length} campaign${campaigns.length === 1 ? "" : "s"} · ${suppressions.length} on the register`}
+          <DashboardHero
+            firstName={broker.name.split(" ")[0] || broker.name}
+            stats={[
+              `${contactable.size.toLocaleString("en-AU")} contactable`,
+              `${campaigns.length} campaign${campaigns.length === 1 ? "" : "s"}`,
+              `${suppressions.length} on the do-not-market list`,
+            ]}
           />
 
           <LoadProblems failures={failures} />

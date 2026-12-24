@@ -207,8 +207,7 @@ export function SettingsForm({
           type="button"
           disabled={pending || !dirty}
           onClick={save}
-          className="mf-quiet h-[32px] rounded-md px-3.5 text-[12.5px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
-          style={{ backgroundColor: "#161461" }}
+          className="mf-quiet h-[32px] rounded-md px-3.5 text-[12.5px] font-semibold mf-btn-navy disabled:opacity-40"
         >
           {pending ? "Saving…" : "Save settings"}
         </button>

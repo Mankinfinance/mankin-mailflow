@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft, Plus } from "lucide-react";
-import { AccountMenu, HelpButton } from "./TopBarControls";
+import { AccountMenu, HelpButton, SearchButton } from "./TopBarControls";
 import { StatusPill } from "./StatusPill";
 
 /**
@@ -36,7 +36,7 @@ export function MailflowTopBar({
   createLabel = "Create",
 }: MailflowTopBarProps) {
   return (
-    <header className="flex h-[calc(52px+env(safe-area-inset-top))] shrink-0 items-center justify-between gap-3 border-b border-hairline bg-surface pl-14 pr-4 pt-[env(safe-area-inset-top)] md:px-6">
+    <header className="mf-glass sticky top-0 z-20 flex h-[calc(56px+env(safe-area-inset-top))] shrink-0 items-center justify-between gap-3 border-b border-black/[0.06] pl-14 pr-4 pt-[env(safe-area-inset-top)] md:px-6">
       <div className="flex min-w-0 items-center gap-2.5">
         {record && (
           <>
@@ -47,7 +47,7 @@ export function MailflowTopBar({
             >
               <ArrowLeft size={15} strokeWidth={1.5} />
             </Link>
-            <span className="truncate text-[13px] font-semibold text-ink">
+            <span className="truncate text-[13.5px] font-semibold text-ink">
               {record.name}
             </span>
             <span className="hidden sm:inline-flex">
@@ -61,6 +61,7 @@ export function MailflowTopBar({
       </div>
 
       <div className="flex shrink-0 items-center gap-3 sm:gap-3.5">
+        <SearchButton />
         <HelpButton />
 
         <span className="h-[22px] w-px bg-hairline" />
@@ -71,8 +72,7 @@ export function MailflowTopBar({
           <Link
             href={createHref}
             aria-label={createLabel}
-            className="mf-quiet flex h-8 items-center gap-1.5 rounded-md px-3.5 text-[12.5px] font-bold transition-colors"
-            style={{ backgroundColor: "#e3ad4b", color: "#2c1d02" }}
+            className="mf-btn-gold flex h-[34px] items-center gap-1.5 rounded-lg px-3.5 text-[12.5px] font-bold"
           >
             <Plus size={14} strokeWidth={2} />
             <span className="hidden sm:inline">{createLabel}</span>

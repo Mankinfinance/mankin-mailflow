@@ -53,14 +53,14 @@ export function MobileNav({ children }: { children: React.ReactNode }) {
             type="button"
             aria-label="Close menu"
             onClick={() => setOpen(false)}
-            className="absolute inset-0 bg-ink/30"
+            className="mf-fade absolute inset-0 bg-[#0b0f38]/45 backdrop-blur-[2px]"
           />
-          <div className="absolute inset-y-0 left-0 flex w-[260px] max-w-[85vw] flex-col overflow-y-auto border-r border-hairline bg-surface px-3 pb-[calc(14px+env(safe-area-inset-bottom))] pt-[calc(14px+env(safe-area-inset-top))] shadow-xl">
+          <div className="mf-rail mf-fade absolute inset-y-0 left-0 flex w-[264px] max-w-[85vw] flex-col overflow-y-auto px-3 pb-[calc(14px+env(safe-area-inset-bottom))] pt-[calc(16px+env(safe-area-inset-top))] shadow-2xl">
             <button
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close menu"
-              className="mf-quiet absolute right-2.5 top-[calc(12px+env(safe-area-inset-top))] flex h-7 w-7 items-center justify-center rounded-md text-ink-mute hover:bg-paper-warm"
+              className="mf-quiet absolute right-2.5 top-[calc(14px+env(safe-area-inset-top))] flex h-7 w-7 items-center justify-center rounded-md text-white/60 hover:bg-white/10 hover:text-white"
             >
               <X size={15} strokeWidth={1.75} />
             </button>

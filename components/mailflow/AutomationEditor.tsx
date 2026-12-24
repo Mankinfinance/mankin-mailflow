@@ -251,8 +251,7 @@ function StepPanel({
               type="button"
               onClick={save}
               disabled={pending}
-              className="mf-quiet h-[30px] rounded-md px-3.5 text-[12px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
-              style={{ backgroundColor: "#161461" }}
+              className="mf-quiet h-[30px] rounded-md px-3.5 text-[12px] font-semibold mf-btn-navy disabled:opacity-60"
             >
               {pending ? "Saving…" : "Save step"}
             </button>

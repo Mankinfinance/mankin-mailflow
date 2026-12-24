@@ -224,7 +224,7 @@ export function EmailTemplates({ saved }: { saved: SavedTemplate[] }) {
               {visibleSaved.map((t) => (
                 <div
                   key={t.id}
-                  className="flex flex-col rounded-[10px] border border-hairline bg-surface px-4 py-4"
+                  className="mf-lift flex flex-col rounded-[14px] border border-black/[0.06] bg-surface px-4 py-4"
                   style={{ boxShadow: "var(--shadow-card)" }}
                 >
                   <div className="mb-2 flex items-start justify-between gap-2">
@@ -255,8 +255,7 @@ export function EmailTemplates({ saved }: { saved: SavedTemplate[] }) {
                       type="button"
                       disabled={pending}
                       onClick={() => use("saved", t.id)}
-                      className="mf-quiet h-[30px] flex-1 rounded-md text-[12px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-                      style={{ backgroundColor: "#161461" }}
+                      className="mf-quiet h-[30px] flex-1 rounded-md text-[12px] font-semibold mf-btn-navy disabled:opacity-50"
                     >
                       Use this template
                     </button>
@@ -288,7 +287,7 @@ export function EmailTemplates({ saved }: { saved: SavedTemplate[] }) {
             return (
               <div
                 key={t.id}
-                className="flex flex-col rounded-[10px] border border-hairline bg-surface px-4 py-4"
+                className="mf-lift flex flex-col rounded-[14px] border border-black/[0.06] bg-surface px-4 py-4"
                 style={{ boxShadow: "var(--shadow-card)" }}
               >
                 <div className="mb-2 flex items-start justify-between gap-2">
@@ -312,8 +311,7 @@ export function EmailTemplates({ saved }: { saved: SavedTemplate[] }) {
                   type="button"
                   disabled={pending}
                   onClick={() => use("built-in", t.id)}
-                  className="mf-quiet mt-auto h-[30px] shrink-0 rounded-md text-[12px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-                  style={{ backgroundColor: "#161461" }}
+                  className="mf-quiet mt-auto h-[30px] shrink-0 rounded-md text-[12px] font-semibold mf-btn-navy disabled:opacity-50"
                 >
                   Use this template
                 </button>

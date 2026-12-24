@@ -46,7 +46,7 @@ export function MailflowAccess({ rows }: { rows: AccessRow[] }) {
   return (
     <section
       id="access"
-      className="scroll-mt-4 rounded-[10px] border border-hairline bg-surface"
+      className="scroll-mt-4 rounded-[14px] border border-black/[0.06] bg-surface"
       style={{ boxShadow: "var(--shadow-card)" }}
     >
       <div className="border-b border-hairline px-4 py-3">

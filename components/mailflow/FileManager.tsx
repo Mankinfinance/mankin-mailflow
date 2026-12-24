@@ -113,8 +113,7 @@ export function FileManager({
           type="button"
           disabled={uploading}
           onClick={() => inputRef.current?.click()}
-          className="mf-quiet rounded-md px-3 py-1.5 text-[12.5px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-          style={{ backgroundColor: "#161461" }}
+          className="mf-quiet rounded-md px-3 py-1.5 text-[12.5px] font-semibold mf-btn-navy disabled:opacity-50"
         >
           {uploading ? "Uploading…" : "Choose an image"}
         </button>
@@ -157,7 +156,7 @@ export function FileManager({
             {files.map((file) => (
               <div
                 key={file.id}
-                className="flex flex-col overflow-hidden rounded-[10px] border border-hairline bg-surface"
+                className="flex flex-col overflow-hidden rounded-[14px] border border-black/[0.06] bg-surface"
                 style={{ boxShadow: "var(--shadow-card)" }}
               >
                 <div

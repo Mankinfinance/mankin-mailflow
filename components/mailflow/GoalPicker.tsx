@@ -73,7 +73,7 @@ export function GoalPicker({ automationId, current, stages, tags, reached }: Goa
   }
 
   return (
-    <div className="mb-3.5 rounded-[10px] border border-hairline bg-surface px-3.5 py-3">
+    <div className="mb-3.5 rounded-[14px] border border-black/[0.06] bg-surface px-3.5 py-3">
       <div className="flex items-center gap-1.5">
         <Flag size={13} strokeWidth={1.7} style={{ color: "#2f6f4a" }} />
         <span
