@@ -85,7 +85,8 @@ export function AutomationTemplates({
       t.name.toLowerCase().includes(needle) ||
       t.description.toLowerCase().includes(needle)
     );
-  });
+    /* The few worth turning on first lead the list. */
+  }).sort((a, b) => Number(Boolean(b.recommended)) - Number(Boolean(a.recommended)));
 
   function use(templateId: string | null) {
     setError(null);
@@ -162,9 +163,16 @@ export function AutomationTemplates({
             return (
               <div
                 key={template.id}
-                className="mf-lift flex flex-col rounded-[14px] border border-black/[0.06] bg-surface px-4 py-4"
+                className={`mf-lift relative flex flex-col rounded-[14px] border bg-surface px-4 py-4 ${
+                  template.recommended ? "border-[#e3ad4b]/60" : "border-black/[0.06]"
+                }`}
                 style={{ boxShadow: "var(--shadow-card)" }}
               >
+                {template.recommended && (
+                  <span className="mf-btn-gold absolute -top-2.5 left-4 rounded-full px-2 py-0.5 text-[10px] font-bold">
+                    Start here
+                  </span>
+                )}
                 <div className="mb-2 flex items-start justify-between gap-2">
                   <Icon size={17} strokeWidth={1.5} style={{ color: "#bc7d19" }} />
                   <span

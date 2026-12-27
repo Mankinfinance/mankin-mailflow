@@ -257,6 +257,8 @@ export interface AutomationTemplate {
   icon: string;
   /** Rough volume, so a broker can judge before turning it on. */
   volume?: string;
+  /** One of the few worth turning on first: shown as "Start here". */
+  recommended?: boolean;
   flow: AutomationFlow;
 }
 
@@ -281,6 +283,7 @@ function send(args: {
 export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
   {
     id: "annual-review",
+    recommended: true,
     name: "12-month settlement anniversary",
     description:
       "Annual review, then one follow-up if it goes unopened.",
@@ -299,12 +302,14 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
           body: [
             "Hi {{first_name}},",
             "",
-            "Your {{lender}} loan settled a year ago, which makes now a sensible time to check it is still the right one.",
+            "Your {{lender}} loan settled a year ago this month. Over a year, the rate lenders give existing customers often drifts above what they offer new ones, so it's a good moment to check yours.",
             "",
-            "What a review covers:",
-            "- whether your rate is still competitive",
-            "- what {{current_balance}} would cost at today's pricing",
-            "- whether your circumstances have changed enough to restructure",
+            "A 15-minute review covers:",
+            "- whether your rate is still competitive, and what a better one would save on {{current_balance}}",
+            "- whether your repayments, offset and loan structure still suit you",
+            "- anything that's changed this year, like income, plans or a renovation",
+            "",
+            "If your rate is still sharp, I'll tell you and you're done.",
             "",
             "[Book a 15-minute review]({{booking_url}}) {button}",
           ].join("\n"),
@@ -327,9 +332,9 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
           body: [
             "Hi {{first_name}},",
             "",
-            "I wrote last week about your {{lender}} loan reaching a year. No reply needed if the timing is wrong — I will leave it there.",
+            "A quick follow-up on your {{lender}} loan turning one. If now isn't a good time, no need to reply and I'll leave it there.",
             "",
-            "If it is easier to talk it through:",
+            "If you'd like me to check your rate, it takes 15 minutes:",
             "",
             "[Book a 15-minute review]({{booking_url}}) {button}",
           ].join("\n"),
@@ -346,6 +351,7 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
   },
   {
     id: "preapproval-cold",
+    recommended: true,
     name: "Pre-approval going cold at 60 days",
     description:
       "One note from the owning broker while the approval still has time on it.",
@@ -364,9 +370,11 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
           body: [
             "Hi {{first_name}},",
             "",
-            "Your pre-approval has been sitting for a couple of months. It has not lapsed, but they do have an expiry, so it is worth knowing where you are up to.",
+            "Your pre-approval is about two months old. It's still current, but pre-approvals expire, usually after three to six months depending on the lender, so it's worth knowing where you stand before you find the place.",
             "",
-            "If you are still looking, there is nothing to do. If things have changed, tell me and I will sort out what happens next.",
+            "If you're still looking, there's nothing to do yet. If something has changed, like your budget, your income or where you're looking, tell me and I'll check the approval still fits.",
+            "",
+            "[Book a time to talk it through]({{booking_url}}) {button}",
           ].join("\n"),
           next: "exit-nudged",
         },
@@ -376,6 +384,7 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
   },
   {
     id: "settling-in",
+    recommended: true,
     name: "Three months after settlement",
     description:
       "Checks the first repayments landed and the offset is set up properly.",
@@ -399,7 +408,7 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
             "- the repayment amount and date suit your pay cycle",
             "- your offset account is actually linked, if you have one",
             "",
-            "If either needs sorting, reply and I will take care of it.",
+            "If either needs sorting, reply and I'll take care of it. If everything's fine, no need to reply.",
           ],
           next: "exit-settling",
         }),

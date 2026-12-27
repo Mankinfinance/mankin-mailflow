@@ -1,4 +1,6 @@
 import { mailflowRole } from "@/lib/auth/permissions";
+import Link from "next/link";
+import { HeartPulse } from "lucide-react";
 import { MailflowNav } from "@/components/mailflow/MailflowNav";
 import { ExportCsvLink } from "@/components/mailflow/ExportCsvLink";
 import { MailflowTopBar } from "@/components/mailflow/MailflowTopBar";
@@ -141,6 +143,12 @@ export default async function SubscribersPage() {
             context={`${counts.active} active · ${counts.unsubscribed} unsubscribed · ${counts.bounced} bounced`}
             actions={
               <div className="flex items-center gap-2">
+                <Link
+                  href="/marketing/subscribers/health"
+                  className="mf-quiet flex h-[30px] items-center gap-1.5 rounded-md border border-hairline bg-surface px-3 text-[12px] font-semibold text-ink-soft transition-colors hover:text-ink"
+                >
+                  <HeartPulse size={13} strokeWidth={1.8} /> Data health
+                </Link>
                 <ExportCsvLink href="/api/export/subscribers" />
                 <AddContacts
                   brokers={TEAM.filter(
