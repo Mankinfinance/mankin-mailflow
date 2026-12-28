@@ -9,6 +9,7 @@ import { MERGE_FIELDS } from "@/lib/campaigns/audience";
 import { unknownMergeFields } from "@/lib/campaigns/merge";
 import { checkContent } from "@/lib/campaigns/spam-check";
 import { MANKIN_REVIEW_URL } from "@/lib/email-signature";
+import { APP_PAGE_URL } from "@/lib/app-links";
 
 describe("the built-in library", () => {
   it("has no duplicate ids", () => {
@@ -96,13 +97,14 @@ describe("the library's house rules", () => {
 
   it("books through each broker's own link, never a hard-coded one", () => {
     // A hard-coded booking URL sends every client to one person's
-    // calendar. The only other link allowed is the Google review page.
+    // calendar. The only other links allowed are the Google review page
+    // and the app's own download page.
     for (const t of BUILT_IN_TEMPLATES) {
       // Links only: pictures are ![description](address) and checked below.
       const links = [...t.body.matchAll(/(?<!!\[[^\]]*)\]\(([^)]+)\)/g)].map((m) => m[1]);
       for (const href of links) {
         expect(
-          href === "{{booking_url}}" || href === MANKIN_REVIEW_URL,
+          href === "{{booking_url}}" || href === MANKIN_REVIEW_URL || href === APP_PAGE_URL,
           `${t.id}: ${href}`,
         ).toBe(true);
       }

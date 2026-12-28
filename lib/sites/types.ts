@@ -47,6 +47,20 @@ export const BlockSchema = z.discriminatedUnion("kind", [
     /** Form id from the Forms module. Empty until one is chosen. */
     formId: z.string().default(""),
   }),
+  /* Buttons to anywhere: the app stores, a calendar, a brochure. Only an
+     https address is ever drawn as a link. */
+  z.object({
+    kind: z.literal("buttons"),
+    heading: z.string().default(""),
+    items: z.array(z.object({ label: z.string(), url: z.string().default("") })).default([]),
+    /* Shown instead while no button has an address yet. */
+    pending: z.string().default(""),
+  }),
+  z.object({
+    kind: z.literal("image"),
+    url: z.string().default(""),
+    alt: z.string().default(""),
+  }),
 ]);
 
 export type Block = z.infer<typeof BlockSchema>;
@@ -59,7 +73,14 @@ export const BLOCK_LABELS: Record<BlockKind, string> = {
   steps: "Numbered steps",
   quote: "Client quote",
   form: "Enquiry form",
+  buttons: "Buttons",
+  image: "Picture",
 };
+
+/** An address a page may link to or show: https only. */
+export function isSafeUrl(url: string): boolean {
+  return /^https:\/\/[^\s"'<>]+$/i.test(url.trim());
+}
 
 export const PageConfigSchema = z.object({
   blocks: z.array(BlockSchema).default([]),
@@ -123,6 +144,60 @@ export interface PageTemplate {
 }
 
 export const PAGE_TEMPLATES: PageTemplate[] = [
+  {
+    id: "get-the-app",
+    name: "Get the app",
+    description:
+      "The Mankin Finance app's download page, at mail.mankinfinance.com/p/app. Launch emails link here; add the App Store and Google Play links on launch day.",
+    category: "Resource",
+    slug: "app",
+    config: {
+      metaTitle: "The Mankin Finance app",
+      metaDescription:
+        "Your home loan in your pocket: where it's up to, documents, messages with our team, and your rate after settlement.",
+      blocks: [
+        {
+          kind: "hero",
+          heading: "Your home loan, in your pocket",
+          sub: "The Mankin Finance app shows where your loan is up to, keeps your documents in one place, and puts our team a message away. Free on iPhone and Android.",
+        },
+        {
+          kind: "buttons",
+          heading: "",
+          items: [
+            { label: "Download on the App Store", url: "" },
+            { label: "Get it on Google Play", url: "" },
+          ],
+          pending: "Coming soon to the App Store and Google Play.",
+        },
+        {
+          kind: "image",
+          url: "https://mail.mankinfinance.com/brand/email/holiday-2026/app-preview.jpg",
+          alt: "The Mankin Finance app: your loan's progress, the tools, asking about your next loan, and messaging the team",
+        },
+        {
+          kind: "points",
+          heading: "What you can do with it",
+          items: [
+            "See exactly where your loan is up to, from application to settlement",
+            "Upload documents and sign forms from your phone",
+            "Message our team, and get a notification when we reply",
+            "After settlement, keep an eye on your rate and repayments, and hear from us if your rate falls behind",
+            "Run the numbers yourself: offset, refinance savings, borrowing power and more",
+          ],
+        },
+        {
+          kind: "steps",
+          heading: "Getting started",
+          items: [
+            "Download the app from the App Store or Google Play",
+            "Open it and follow the steps to sign in",
+            "Stuck? Reply to any of our emails, or call us, and we'll help",
+          ],
+        },
+      ],
+    },
+  },
   {
     id: "refinance-check",
     name: "Refinance health check",
@@ -243,10 +318,17 @@ export function validatePage(config: PageConfig): string[] {
       problems.push("An enquiry block has no form chosen yet.");
     }
   }
-  if (forms.length === 0) {
+  /* Buttons (to the app stores, a calendar) are a way to act too. */
+  const hasButtons = config.blocks.some((b) => b.kind === "buttons" && b.items.length > 0);
+  if (forms.length === 0 && !hasButtons) {
     problems.push(
-      "The page has no enquiry form, so a visitor has no way to get in touch.",
+      "The page has no enquiry form or buttons, so a visitor has no way to get in touch.",
     );
+  }
+  for (const block of config.blocks) {
+    if (block.kind === "image" && (!isSafeUrl(block.url) || !block.alt.trim())) {
+      problems.push("A picture needs an https address and a description.");
+    }
   }
   if (!config.metaTitle.trim()) {
     problems.push("Add a page title — it is what shows in search results.");

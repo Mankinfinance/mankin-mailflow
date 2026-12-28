@@ -1,4 +1,5 @@
 import type { Block } from "@/lib/sites/types";
+import { isSafeUrl } from "@/lib/sites/types";
 import type { FormConfig } from "@/lib/forms/types";
 import { PublicForm } from "@/components/forms/PublicForm";
 
@@ -131,6 +132,48 @@ function BlockView({
             </footer>
           )}
         </blockquote>
+      );
+
+    case "buttons": {
+      const live = block.items.filter((b) => b.label.trim() && isSafeUrl(b.url));
+      return (
+        <section>
+          {block.heading && <SectionHeading>{block.heading}</SectionHeading>}
+          {live.length > 0 ? (
+            <div className="flex flex-wrap gap-2.5">
+              {live.map((b, i) => (
+                <a
+                  key={i}
+                  href={b.url.trim()}
+                  rel="noopener"
+                  className="inline-flex h-11 items-center rounded-xl px-5 text-[14px] font-bold transition-opacity hover:opacity-90"
+                  style={
+                    i === 0
+                      ? { backgroundColor: "#e3ad4b", color: "#2c1d02" }
+                      : { backgroundColor: "#161461", color: "#ffffff" }
+                  }
+                >
+                  {b.label}
+                </a>
+              ))}
+            </div>
+          ) : block.pending ? (
+            <p className="text-[14px] font-semibold text-ink-soft">{block.pending}</p>
+          ) : null}
+        </section>
+      );
+    }
+
+    case "image":
+      if (!isSafeUrl(block.url)) return null;
+      return (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={block.url.trim()}
+          alt={block.alt}
+          className="h-auto w-full max-w-[640px] rounded-2xl"
+          style={{ boxShadow: "var(--shadow-card)" }}
+        />
       );
 
     case "form": {

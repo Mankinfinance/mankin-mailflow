@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
 import {
   BLOCK_LABELS,
+  isSafeUrl,
   type Block,
   type BlockKind,
   type PageConfig,
@@ -29,7 +30,7 @@ import { Card, Eyebrow } from "./MailflowPage";
  * decisions nobody has time to make.
  */
 
-const BLOCK_KINDS: BlockKind[] = ["hero", "text", "points", "steps", "quote", "form"];
+const BLOCK_KINDS: BlockKind[] = ["hero", "text", "points", "steps", "image", "buttons", "quote", "form"];
 
 export interface PageEditorProps {
   page: {
@@ -395,6 +396,68 @@ function BlockEditor({
         </>
       )}
 
+      {block.kind === "buttons" && (
+        <>
+          <input
+            value={block.heading}
+            placeholder="Heading (optional)"
+            onChange={(e) => onChange({ ...block, heading: e.target.value })}
+            className={INPUT}
+          />
+          <textarea
+            value={block.items.map((b) => (b.url ? `${b.label} | ${b.url}` : b.label)).join("\n")}
+            placeholder={"One button per line: Label | https://address\nDownload on the App Store | https://apps.apple.com/..."}
+            rows={3}
+            onChange={(e) =>
+              onChange({
+                ...block,
+                items: e.target.value
+                  .split("\n")
+                  .filter((l) => l.trim())
+                  .map((l) => {
+                    const [label, ...rest] = l.split("|");
+                    return { label: label.trim(), url: rest.join("|").trim() };
+                  }),
+              })
+            }
+            className={`${INPUT} mt-2 py-2`}
+          />
+          {block.items.some((b) => !isSafeUrl(b.url)) && (
+            <p className="mt-1 text-[10.5px] text-warn-ink">
+              {block.items.filter((b) => !isSafeUrl(b.url)).map((b) => b.label || "A button").join(", ")}{" "}
+              {block.items.filter((b) => !isSafeUrl(b.url)).length === 1 ? "has" : "have"} no https address yet, so{" "}
+              {block.items.filter((b) => !isSafeUrl(b.url)).length === 1 ? "it isn't" : "they aren't"} shown.
+            </p>
+          )}
+          <input
+            value={block.pending}
+            placeholder="Shown while no button has an address, e.g. Coming soon"
+            onChange={(e) => onChange({ ...block, pending: e.target.value })}
+            className={`${INPUT} mt-2`}
+          />
+        </>
+      )}
+
+      {block.kind === "image" && (
+        <>
+          <input
+            value={block.url}
+            placeholder="Picture address, https://… (copy it from the File manager)"
+            onChange={(e) => onChange({ ...block, url: e.target.value })}
+            className={INPUT}
+          />
+          <input
+            value={block.alt}
+            placeholder="Describe the picture, for anyone who can't see it"
+            onChange={(e) => onChange({ ...block, alt: e.target.value })}
+            className={`${INPUT} mt-2`}
+          />
+          {block.url && !isSafeUrl(block.url) && (
+            <p className="mt-1 text-[10.5px] text-warn-ink">Use an https address, or the picture won&rsquo;t show.</p>
+          )}
+        </>
+      )}
+
       {block.kind === "form" && (
         <>
           <input
@@ -439,6 +502,10 @@ function blankBlock(kind: BlockKind): Block {
       return { kind, quote: "", attribution: "" };
     case "form":
       return { kind, heading: "", formId: "" };
+    case "buttons":
+      return { kind, heading: "", items: [], pending: "" };
+    case "image":
+      return { kind, url: "", alt: "" };
   }
 }
 

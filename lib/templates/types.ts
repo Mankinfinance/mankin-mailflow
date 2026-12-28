@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { APP_PAGE_URL } from "@/lib/app-links";
 
 /**
  * Saved email templates — the body of a campaign, kept so it can be
@@ -29,6 +30,7 @@ export const TEMPLATE_CATEGORIES = [
   "Referrals & reviews",
   "Re-engagement",
   "Seasonal",
+  "Announcements",
 ] as const;
 
 export type TemplateCategory = (typeof TEMPLATE_CATEGORIES)[number];
@@ -928,6 +930,54 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "If you'd like to talk anything through before the break, book a time below.",
       "",
       "[Book a time]({{booking_url}}) {button}",
+    ],
+  }),
+  tpl({
+    id: "app-launch",
+    name: "The Mankin Finance app is here",
+    description:
+      "Launch day. Tells every client the app is live, what it does, and links to the Get the app page, where the App Store and Google Play links are. Create and publish that page (Landing pages, Get the app) first.",
+    category: "Announcements",
+    icon: "smartphone",
+    subject: "{{first_name}}, the Mankin Finance app is here",
+    lines: [
+      "Hi {{first_name}},",
+      "",
+      "The Mankin Finance app is now on the App Store and Google Play. It's free, and it puts your home loan in your pocket.",
+      "",
+      "# What you can do with it",
+      "",
+      "- See exactly where your loan is up to, from application to settlement",
+      "- Upload documents and sign forms from your phone",
+      "- Message our team, with a notification when we reply",
+      "- After settlement, keep an eye on your rate and repayments, and hear from us if your rate falls behind what lenders are offering",
+      "- Run the numbers yourself: offset, refinance savings, borrowing power and more",
+      "",
+      "![A preview of the Mankin Finance app: your loan's progress, the tools, asking about your next loan, and messaging the team](https://mail.mankinfinance.com/brand/email/holiday-2026/app-preview.jpg)",
+      "",
+      `[Get the app](${APP_PAGE_URL}) {button}`,
+      "",
+      "It takes a minute to set up. If anything doesn't work the way you expect, reply to this email and we'll sort it out.",
+    ],
+  }),
+  tpl({
+    id: "app-launch-reminder",
+    name: "Have you got the app yet?",
+    description:
+      "A week or so after launch, to the people who didn't open the launch email (use Follow up with the ones who did not open on its report). Short, with the one link.",
+    category: "Announcements",
+    icon: "smartphone",
+    subject: "{{first_name}}, have you got the app yet?",
+    lines: [
+      "Hi {{first_name}},",
+      "",
+      "A quick note in case you missed it: the Mankin Finance app is out on iPhone and Android.",
+      "",
+      "It shows where your loan is up to, keeps your documents in one place, and puts our team a message away. Once your loan has settled, it keeps an eye on your rate too.",
+      "",
+      `[Get the app](${APP_PAGE_URL}) {button}`,
+      "",
+      "Questions? Just reply to this email.",
     ],
   }),
   tpl({

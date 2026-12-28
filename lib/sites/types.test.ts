@@ -66,9 +66,21 @@ describe("validatePage", () => {
   it("catches an enquiry block with no form behind it", () => {
     // The failure this prevents: a published page with a form-shaped
     // hole where the form should be.
-    expect(validatePage(PAGE_TEMPLATES[0].config).join(" ")).toMatch(
-      /no form chosen/,
-    );
+    const withForm = PAGE_TEMPLATES.find((t) => t.config.blocks.some((b) => b.kind === "form"))!;
+    expect(validatePage(withForm.config).join(" ")).toMatch(/no form chosen/);
+  });
+
+  it("counts buttons as a way to act, and checks pictures", () => {
+    const app = PAGE_TEMPLATES.find((t) => t.slug === "app")!;
+    expect(validatePage(app.config)).toEqual([]);
+    const badPicture = PageConfigSchema.parse({
+      metaTitle: "App",
+      blocks: [
+        { kind: "buttons", items: [{ label: "Get it", url: "https://example.com" }] },
+        { kind: "image", url: "http://example.com/a.png", alt: "" },
+      ],
+    });
+    expect(validatePage(badPicture).join(" ")).toMatch(/https address and a description/);
   });
 
   it("catches a page a visitor cannot get in touch from", () => {
