@@ -974,7 +974,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "The Mankin Finance app launches on the App Store and Google Play in the first quarter, along with property value tracking through our partnership with ScaleApp. I'll let you know the day it's ready.",
       "",
-      "![The Mankin Finance team at our 2026 Christmas party](https://mail.mankinfinance.com/brand/email/holiday-2026/team-christmas-2026.jpg)",
+      "![The Mankin Finance team at the 2026 Australian Mortgage Awards](https://mail.mankinfinance.com/brand/email/new-year-2027/team-ama-2026.jpg)",
       "",
       "From all of us at Mankin Finance, happy new year. We hope 2027 is a great one for you and your family.",
       "",
