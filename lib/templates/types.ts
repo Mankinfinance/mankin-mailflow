@@ -936,7 +936,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
     id: "new-year-2027-highlights",
     name: "Happy new year: our 2026 highlights",
     description:
-      "Send before 1 January 2027. Thanks clients for 2026 with the year's highlights: loans settled, the team growing from four to seven, the 2026 awards and a client's review, then the app coming in 2027.",
+      "Send before 1 January 2027. Thanks clients for 2026 with the year's highlights: 650+ new clients, 300+ loans settled, the team growing from four to seven, the 2026 awards and a client's review, then the app coming in 2027.",
     category: "Seasonal",
     icon: "sparkles",
     subject: "{{first_name}}, thank you for 2026, and happy new year",
@@ -949,7 +949,8 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "# 2026 at Mankin Finance",
       "",
-      "- More than 240 home loans settled for our clients, worth over $150 million",
+      "- More than 650 new clients welcomed to Mankin Finance",
+      "- Over 300 loans settled, worth more than $150 million",
       "- The loans we look after passed $220 million",
       "- Our team grew from four people to seven, so there's always someone ready to help",
       "- We just passed 150 five-star Google reviews. Thank you to everyone who took the time to write one",
