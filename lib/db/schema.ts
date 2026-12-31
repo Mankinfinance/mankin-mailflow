@@ -831,6 +831,10 @@ export const campaigns = pgTable(
     /** Per-campaign toggle for the open pixel + click wrapping. */
     trackOpens: boolean("track_opens").notNull().default(true),
     trackClicks: boolean("track_clicks").notNull().default(true),
+    /** Which consent line the footer prints: "client" (finance arranged
+     *  or discussed with them) or "partner" (referral partners, lender
+     *  BDMs and other industry contacts). */
+    footer: text("footer").notNull().default("client"),
 
     /* ---- Subject line A/B test ---- */
 

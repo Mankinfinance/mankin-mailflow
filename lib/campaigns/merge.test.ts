@@ -162,6 +162,37 @@ describe("unsubscribeFooterHtml", () => {
   });
 });
 
+describe("the footer for partners and BDMs", () => {
+  const render = (footer?: "client" | "partner") =>
+    renderCampaign({
+      subject: "Hi",
+      body: "Hi {{first_name}},\n\nA quick update.",
+      fields: { first_name: "Sarah" },
+      brokerId: "mm",
+      links: { unsubscribeUrl: "https://app.example.com/e/u/tok" },
+      footer,
+    });
+
+  it("tells clients finance was arranged or discussed with them, by default", () => {
+    const out = render();
+    expect(out.html).toContain("arranged or discussed finance for you");
+    expect(out.text).toContain("Loan-specific correspondence");
+  });
+
+  it("never tells a partner or BDM we arranged finance for them", () => {
+    // The failure this prevents: a consent line that's untrue for the
+    // person reading it.
+    const out = render("partner");
+    for (const part of [out.html, out.text]) {
+      expect(part).not.toContain("arranged or discussed finance");
+      expect(part).not.toContain("Loan-specific correspondence");
+      expect(part).toContain("referral partner, lender or industry contact");
+    }
+    expect(out.html).toContain("https://app.example.com/e/u/tok");
+    expect(out.text).toContain("https://app.example.com/e/u/tok");
+  });
+});
+
 describe("images in a campaign body", () => {
   function render(body: string) {
     return renderCampaign({

@@ -1,0 +1,1 @@
+ALTER TABLE "campaigns" ADD COLUMN IF NOT EXISTS "footer" text DEFAULT 'client' NOT NULL;

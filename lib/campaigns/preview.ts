@@ -1,6 +1,6 @@
 import { teamMember } from "@/lib/team";
 import type { SignatureSettings } from "@/lib/mailflow/settings";
-import { renderCampaign, type RenderedCampaign } from "./merge";
+import { renderCampaign, type FooterKind, type RenderedCampaign } from "./merge";
 
 /**
  * What a client would receive, drawn in the editor as it is typed.
@@ -47,6 +47,7 @@ export function previewEmail(input: {
   brokerId: string;
   signature?: SignatureSettings;
   postalAddress?: string;
+  footer?: FooterKind;
 }): RenderedCampaign {
   return renderCampaign({
     subject: input.subject,
@@ -58,5 +59,6 @@ export function previewEmail(input: {
     links: { unsubscribeUrl: "#unsubscribe" },
     signature: input.signature,
     postalAddress: input.postalAddress,
+    footer: input.footer,
   });
 }

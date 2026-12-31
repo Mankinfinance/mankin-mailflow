@@ -1,5 +1,7 @@
 "use server";
 
+import { FOOTER_KINDS } from "@/lib/campaigns/merge";
+
 import { checkedGreeting, nameIssue } from "@/lib/campaigns/names";
 import { revalidatePath } from "next/cache";
 import { repos } from "@/lib/db/repos";
@@ -94,6 +96,8 @@ export interface CampaignDraftInput {
   trackClicks: boolean;
   /** A topic id from Settings, or empty for none. */
   topicId?: string;
+  /** Which footer: "client" or "partner". Omitted keeps what's saved. */
+  footer?: string;
 }
 
 export async function saveCampaignAction(
@@ -152,6 +156,9 @@ export async function saveCampaignAction(
   if (input.body.length > 100_000) {
     return { ok: false, error: "That email is too long to send." };
   }
+  if (input.footer !== undefined && !(FOOTER_KINDS as readonly string[]).includes(input.footer)) {
+    return { ok: false, error: "Choose who the campaign is for." };
+  }
   const topicId = (input.topicId ?? "").trim() || null;
   if (topicId && !(await currentSettings()).topics.some((t) => t.id === topicId)) {
     return { ok: false, error: "That topic no longer exists. Pick another in the send settings." };
@@ -170,6 +177,7 @@ export async function saveCampaignAction(
     audience: parsed.data,
     trackOpens: input.trackOpens,
     trackClicks: input.trackClicks,
+    ...(input.footer !== undefined ? { footer: input.footer } : {}),
     topicId,
   });
   /* Who changed what goes out to clients. The body itself is in the
@@ -187,6 +195,7 @@ export async function saveCampaignAction(
       bodyChanged: input.body !== campaign.body,
       audience: parsed.data,
       topicId,
+      footer: input.footer ?? campaign.footer,
     },
   });
 
@@ -223,6 +232,7 @@ export async function duplicateCampaignAction(
     createdBy: auth.brokerId,
     trackOpens: original.trackOpens,
     trackClicks: original.trackClicks,
+    footer: original.footer,
     subjectB: original.subjectB,
     abTestPercent: original.abTestPercent,
   });

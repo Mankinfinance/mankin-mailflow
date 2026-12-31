@@ -295,17 +295,32 @@ function restoreLinksText(
  * guess — the Spam Act wants the sender reachable, and an address
  * nobody can write to is not that.
  */
+/** Who a campaign is written for, which decides the footer's consent
+ *  line. Clients had finance arranged or discussed; partners are
+ *  referral partners, lender BDMs and other industry contacts, for whom
+ *  that line would be untrue. */
+export type FooterKind = "client" | "partner";
+export const FOOTER_KINDS: readonly FooterKind[] = ["client", "partner"];
+
+const FOOTER_REASON: Record<FooterKind, string> = {
+  client: "You are receiving this because Mankin Finance has arranged or discussed finance for you.",
+  partner: "You are receiving this because you work with Mankin Finance as a referral partner, lender or industry contact.",
+};
+
 export function unsubscribeFooterHtml(
   unsubscribeUrl: string,
   postalAddress = "",
+  kind: FooterKind = "client",
 ): string {
   const href = escapeHtml(unsubscribeUrl);
   const postal = postalAddress.trim();
   return [
     `<div style="${FOOTER_STYLE}">`,
-    `  You are receiving this because Mankin Finance has arranged or discussed finance for you.`,
+    `  ${FOOTER_REASON[kind]}`,
     `  <a href="${href}" style="color:#8a90a2;text-decoration:underline;">Unsubscribe</a>`,
-    `  to stop receiving updates like this, or choose which ones you get on the same page. Loan-specific correspondence about an application in progress will still reach you.`,
+    kind === "client"
+      ? `  to stop receiving updates like this, or choose which ones you get on the same page. Loan-specific correspondence about an application in progress will still reach you.`
+      : `  to stop receiving updates like this, or choose which ones you get on the same page.`,
     ...(postal ? [`  <br>Mankin Finance Pty Ltd, ${escapeHtml(postal)}`] : []),
     `</div>`,
   ].join("\n");
@@ -314,13 +329,14 @@ export function unsubscribeFooterHtml(
 export function unsubscribeFooterText(
   unsubscribeUrl: string,
   postalAddress = "",
+  kind: FooterKind = "client",
 ): string {
   const postal = postalAddress.trim();
   return [
     "—",
-    "You are receiving this because Mankin Finance has arranged or discussed finance for you.",
+    FOOTER_REASON[kind],
     `To stop receiving updates like this, or choose which ones you get, go here: ${unsubscribeUrl}`,
-    "Loan-specific correspondence about an application in progress will still reach you.",
+    ...(kind === "client" ? ["Loan-specific correspondence about an application in progress will still reach you."] : []),
     ...(postal ? [`Mankin Finance Pty Ltd, ${postal}`] : []),
   ].join("\n");
 }
@@ -350,6 +366,8 @@ export interface RenderCampaignInput {
   postalAddress?: string;
   /** Signature settings. Omitted, the built-in defaults apply. */
   signature?: SignatureSettings;
+  /** Which consent line the footer prints. Omitted, the client one. */
+  footer?: FooterKind;
 }
 
 export interface RenderedCampaign {
@@ -454,7 +472,7 @@ export function renderCampaign(input: RenderCampaignInput): RenderedCampaign {
       lifted.blocks,
       wrapUrl,
     ),
-    unsubscribeFooterHtml(input.links.unsubscribeUrl),
+    unsubscribeFooterHtml(input.links.unsubscribeUrl, "", input.footer ?? "client"),
   ].filter(Boolean);
   if (input.links.openPixelUrl) {
     parts.push(
@@ -478,7 +496,7 @@ export function renderCampaign(input: RenderCampaignInput): RenderedCampaign {
         : []),
       restoreBlocksText(restoreImagesText(restoreLinksText(bodyText, links), images), lifted.blocks),
       "",
-      unsubscribeFooterText(input.links.unsubscribeUrl),
+      unsubscribeFooterText(input.links.unsubscribeUrl, "", input.footer ?? "client"),
     ].join("\n"),
   };
 }

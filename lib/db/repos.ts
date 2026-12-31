@@ -4183,6 +4183,7 @@ function mockRepos(): RepoBundle {
           completedAt: row.completedAt ?? null,
           trackOpens: row.trackOpens ?? true,
           trackClicks: row.trackClicks ?? true,
+          footer: row.footer ?? "client",
           subjectB: row.subjectB ?? null,
           abTestPercent: row.abTestPercent ?? 30,
           abDecideAfterHours: row.abDecideAfterHours ?? 4,

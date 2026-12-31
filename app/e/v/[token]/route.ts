@@ -90,6 +90,7 @@ export async function GET(
       links,
       postalAddress: settings.postalAddress,
       signature: settings.signature,
+      footer: campaign.footer === "partner" ? "partner" : "client",
     });
 
     /* Opening the web version is reading the email. */

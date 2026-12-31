@@ -83,6 +83,7 @@ export async function sendOneCampaignEmail(args: {
     links,
     postalAddress: settings.postalAddress,
     signature: settings.signature,
+    footer: campaign.footer === "partner" ? "partner" : "client",
   });
 
   /* Sent as raw MIME rather than through Graph's JSON body, because

@@ -4,6 +4,7 @@ import * as React from "react";
 import { CircleAlert, FlaskConical, Monitor, Smartphone } from "lucide-react";
 import { previewEmail } from "@/lib/campaigns/preview";
 import type { SignatureSettings } from "@/lib/mailflow/settings";
+import type { FooterKind } from "@/lib/campaigns/merge";
 import { MIN_AUDIENCE_FOR_TEST, testGroupSize } from "@/lib/campaigns/ab-test";
 import { MERGE_FIELDS } from "@/lib/campaigns/audience";
 import { BlockEditor, type BlockEditorHandle, type LibraryImage } from "./BlockEditor";
@@ -37,6 +38,8 @@ export interface MessagePanelProps {
   /** For the preview: the firm's signature settings and postal address. */
   signature?: SignatureSettings;
   postalAddress?: string;
+  /** Which footer the preview shows. */
+  footer?: FooterKind;
   /** Pictures in the File manager, for the image block. */
   images?: LibraryImage[];
   /** Public address of the app, for uploaded images' links. */
@@ -92,6 +95,7 @@ export function MessagePanel({
   unknownFields,
   signature,
   postalAddress,
+  footer,
   images = [],
   appUrl = "",
   onChange,
@@ -230,6 +234,7 @@ export function MessagePanel({
             fromName={brokers.find((b) => b.id === fromBrokerId)?.name ?? ""}
             signature={signature}
             postalAddress={postalAddress}
+            footer={footer}
           />
         )}
         {mode === "blocks" && (
@@ -264,6 +269,7 @@ export function MessagePanel({
                 fromName={brokers.find((b) => b.id === fromBrokerId)?.name ?? ""}
                 signature={signature}
                 postalAddress={postalAddress}
+                footer={footer}
                 compact
               />
             </div>
@@ -595,6 +601,7 @@ function EmailPreview({
   fromName,
   signature,
   postalAddress,
+  footer,
   compact = false,
 }: {
   subject: string;
@@ -604,13 +611,14 @@ function EmailPreview({
   fromName: string;
   signature?: SignatureSettings;
   postalAddress?: string;
+  footer?: FooterKind;
   /** Beside the editor: starts on the phone view, and scales a desktop
    *  view down to fit its narrower column. */
   compact?: boolean;
 }) {
   const rendered = React.useMemo(
-    () => previewEmail({ subject, preheader, body, brokerId, signature, postalAddress }),
-    [subject, preheader, body, brokerId, signature, postalAddress],
+    () => previewEmail({ subject, preheader, body, brokerId, signature, postalAddress, footer }),
+    [subject, preheader, body, brokerId, signature, postalAddress, footer],
   );
   const [device, setDevice] = React.useState<"desktop" | "phone">(compact ? "phone" : "desktop");
   const frameRef = React.useRef<HTMLIFrameElement>(null);

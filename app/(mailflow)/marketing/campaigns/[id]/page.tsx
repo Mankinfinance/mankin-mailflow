@@ -163,6 +163,7 @@ export default async function MarketingCampaignPage({
             trackOpens: campaign.trackOpens,
             trackClicks: campaign.trackClicks,
             topicId: campaign.topicId ?? "",
+            footer: campaign.footer === "partner" ? "partner" : "client",
           }}
           topics={settings.topics}
           images={(await repos().media.list())

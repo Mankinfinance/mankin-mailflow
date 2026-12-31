@@ -21,6 +21,7 @@ import type { SendWindow } from "@/lib/campaigns/engagement";
 import { AudienceSentence } from "./AudienceSentence";
 import type { SignatureSettings } from "@/lib/mailflow/settings";
 import { MessagePanel, PanelShell } from "./MessagePanel";
+import type { FooterKind } from "@/lib/campaigns/merge";
 import { ReachRail } from "./ReachRail";
 
 /**
@@ -47,6 +48,8 @@ export interface MailflowEditorProps {
     trackClicks: boolean;
     /** Topic id from Settings, or "" for none. */
     topicId: string;
+    /** Who it's for, which decides the footer's consent line. */
+    footer: FooterKind;
   };
   /** Pictures in the File manager, for the image block. */
   images?: Array<{ id: string; name: string; alt: string }>;
@@ -189,6 +192,7 @@ export function MailflowEditor({
       trackOpens: draft.trackOpens,
       trackClicks: draft.trackClicks,
       topicId: draft.topicId,
+      footer: draft.footer,
     });
     if (!result.ok) setStatus({ tone: "error", text: result.error });
     return result.ok;
@@ -215,6 +219,7 @@ export function MailflowEditor({
           unknownFields={unknownFields}
           signature={signature}
           postalAddress={postalAddress}
+          footer={draft.footer}
           images={images}
           appUrl={appUrl}
           onChange={patch}
@@ -337,7 +342,35 @@ export function MailflowEditor({
           )}
         </PanelShell>
 
-        <PanelShell index={4} label="Tracking">
+        <PanelShell index={4} label="Who it's for" note="Sets the line in the footer about why they're getting it">
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Who this campaign is for">
+            {([
+              { id: "client", label: "Clients", sub: "Finance arranged or discussed with them" },
+              { id: "partner", label: "Partners and BDMs", sub: "Referral partners, lenders and industry contacts" },
+            ] as const).map((o) => {
+              const on = draft.footer === o.id;
+              return (
+                <button
+                  key={o.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => patch({ footer: o.id })}
+                  className="min-w-[220px] flex-1 rounded-lg border px-3 py-2.5 text-left transition-colors"
+                  style={{
+                    borderColor: on ? "var(--color-brand)" : "var(--color-hairline)",
+                    backgroundColor: on ? "var(--color-brand-soft)" : "var(--color-paper)",
+                  }}
+                >
+                  <span className="block text-[12.5px] font-semibold text-ink">{o.label}</span>
+                  <span className="block text-[11px] text-ink-mute">{o.sub}</span>
+                </button>
+              );
+            })}
+          </div>
+        </PanelShell>
+
+        <PanelShell index={5} label="Tracking">
           <div className="flex flex-wrap items-start gap-4">
             <div className="w-[230px] shrink-0 space-y-2.5">
               <TrackToggle
