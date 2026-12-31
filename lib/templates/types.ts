@@ -956,7 +956,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       "",
       "# Recognised by the industry",
       "",
-      "- Australian Broker named us one of Australia's fastest-growing mortgage brokerages, on both its 2026 FAST Brokerages list and its Fast Starters list for firms three years old or younger. Every brokerage on the list had to grow by at least 20%.",
+      "- Australian Broker named us one of the 48 fastest-growing mortgage brokerages in Australia for 2026, each of which grew by at least 20%. Only 22 of the 48 were Fast Starters, brokerages three years old or younger, and we made it in our second year.",
       "- We won Best New Office for NSW and ACT at The Adviser's 2026 Better Business Awards. The award is open to offices up to five years old, and we won it in our second year.",
       "- Commonwealth Bank made us a Platinum Broker for the 2026/27 financial year.",
       "- Michael was named an Excellence Awardee in two categories at the 2026 Australian Mortgage Awards: Pepper Money Broker of the Year, Specialist Lending, and Equity-One Broker of the Year, Productivity.",
