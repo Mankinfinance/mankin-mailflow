@@ -943,7 +943,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
     lines: [
       "Hi {{first_name}},",
       "",
-      "Before the year turns over, I wanted to say thank you. 2026 was the biggest year in Mankin Finance's short history, and it happened because you trusted us with your home loan.",
+      "Before the year turns over, I wanted to say thank you. 2026 was the biggest year in Mankin Finance's short history, and it's all thanks to your support this year.",
       "",
       "Here are a few of the moments we're proudest of.",
       "",
